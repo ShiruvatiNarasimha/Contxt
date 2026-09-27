@@ -1,0 +1,6 @@
+.next
+node_modules
+pnpm-lock.yaml
+next-env.d.ts
+# Vendored shadcn/ui sources: keep byte-identical to upstream so `shadcn diff` stays readable.
+src/components/ui

@@ -1,0 +1,94 @@
+import os
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+
+import psycopg
+import pytest
+from alembic import command
+from alembic.config import Config
+from httpx import ASGITransport, AsyncClient
+from psycopg import sql
+from sqlalchemy import make_url
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
+
+from muse_api.config import Settings
+from muse_api.db import get_session
+from muse_api.main import create_app
+
+API_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_TEST_DATABASE_URL = "postgresql+psycopg://muse:muse@localhost:5432/muse_test"
+
+
+@pytest.fixture(scope="session")
+def settings() -> Settings:
+    url = os.environ.get("MUSE_TEST_DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
+    return Settings(env="test", database_url=url, log_level="WARNING")
+
+
+@pytest.fixture(scope="session")
+def database_url(settings: Settings) -> Iterator[str]:
+    """Create a throwaway database, migrate it to head, drop it after the run.
+
+    Tests run against real Postgres, never SQLite: constraints, ON CONFLICT and
+    (later) pgvector behave differently enough to hide real bugs.
+    """
+    url = make_url(settings.database_url)
+    if not (url.database or "").endswith("_test"):
+        pytest.exit(f"Refusing to recreate {url.database!r}: test databases must end in _test.")
+
+    admin = url.set(drivername="postgresql", database="postgres").render_as_string(
+        hide_password=False
+    )
+    name = sql.Identifier(url.database or "")
+    with psycopg.connect(admin, autocommit=True) as conn:
+        conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(name))
+
+    cfg = Config(str(API_ROOT / "alembic.ini"))
+    cfg.attributes["database_url"] = settings.database_url
+    cfg.attributes["configure_logger"] = False
+    command.upgrade(cfg, "head")
+
+    yield settings.database_url
+
+    with psycopg.connect(admin, autocommit=True) as conn:
+        conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
+
+
+@pytest.fixture(scope="session")
+async def engine(database_url: str) -> AsyncIterator[AsyncEngine]:
+    engine = create_async_engine(database_url)
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
+async def session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    """A session inside a transaction that is rolled back after each test.
+
+    Service code still calls `session.begin()`/commit; with
+    join_transaction_mode="create_savepoint" those become savepoints, so tests
+    are isolated without truncating tables.
+    """
+    async with engine.connect() as conn:
+        outer = await conn.begin()
+        session = AsyncSession(
+            bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False
+        )
+        try:
+            yield session
+        finally:
+            await session.close()
+            await outer.rollback()
+
+
+@pytest.fixture
+async def client(settings: Settings, session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    app = create_app(settings)
+
+    async def use_test_session() -> AsyncIterator[AsyncSession]:
+        yield session
+
+    app.dependency_overrides[get_session] = use_test_session
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client
