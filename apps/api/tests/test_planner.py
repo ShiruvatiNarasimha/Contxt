@@ -85,7 +85,7 @@ def test_a_question_that_is_only_a_scope_keeps_its_words() -> None:
 
 
 def test_how_a_question_asks_is_not_what_it_is_about() -> None:
-    """"What did we agree on …", "what did Priya say about …": the verb frames the
+    """In "what did we agree on …" or "what did Priya say about …", the verb frames the
     question. Keyword search drops it; the question itself is kept for everything else."""
     p = plan("What did we agree on SSO pricing with Acme?", now=NOW, tz=NY)
     assert p.text == "What did we SSO pricing with Acme"
@@ -100,4 +100,3 @@ def test_how_a_question_asks_is_not_what_it_is_about() -> None:
     assert plan("Why did settle-daily fail?", now=NOW, tz=NY).text == "Why did settle-daily fail"
     # A question that is nothing but its framing keeps its words.
     assert plan("What did we decide?", now=NOW, tz=NY).text == "What did we decide"
-
