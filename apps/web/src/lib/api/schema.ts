@@ -209,6 +209,100 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/v1/workspaces/{slug}/connections": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List Connections */
+    get: operations["list_connections_v1_workspaces__slug__connections_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/workspaces/{slug}/connections/{provider}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Connection */
+    get: operations["get_connection_v1_workspaces__slug__connections__provider__get"]
+    put?: never
+    /**
+     * Connect
+     * @description Connect a tool for the whole workspace and start reading it.
+     */
+    post: operations["connect_v1_workspaces__slug__connections__provider__post"]
+    /**
+     * Disconnect
+     * @description Stop using a tool at once; everything read from it is deleted by a job.
+     */
+    delete: operations["disconnect_v1_workspaces__slug__connections__provider__delete"]
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/workspaces/{slug}/connections/{provider}/sync": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Resync */
+    post: operations["resync_v1_workspaces__slug__connections__provider__sync_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/workspaces/{slug}/exclusions": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List Exclusions */
+    get: operations["list_exclusions_v1_workspaces__slug__exclusions_get"]
+    put?: never
+    /** Add Exclusion */
+    post: operations["add_exclusion_v1_workspaces__slug__exclusions_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/workspaces/{slug}/exclusions/{exclusion_id}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Remove Exclusion */
+    delete: operations["remove_exclusion_v1_workspaces__slug__exclusions__exclusion_id__delete"]
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/v1/workspaces/{slug}/invitations": {
     parameters: {
       query?: never
@@ -303,6 +397,61 @@ export interface components {
       /** Url */
       url: string
     }
+    /** ConnectStarted */
+    ConnectStarted: {
+      /** Authorize Url */
+      authorize_url?: string | null
+      connection: components["schemas"]["ConnectionOut"] | null
+    }
+    /** ConnectionList */
+    ConnectionList: {
+      /** Available */
+      available: string[]
+      /** Connections */
+      connections: components["schemas"]["ConnectionOut"][]
+    }
+    /** ConnectionOut */
+    ConnectionOut: {
+      /** Connected At */
+      connected_at: string | null
+      /** Connected By */
+      connected_by: string | null
+      /** Documents */
+      documents: number
+      /** Embedded */
+      embedded: number
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Last Error */
+      last_error: string | null
+      /** Last Synced At */
+      last_synced_at: string | null
+      /**
+       * Mode
+       * @enum {string}
+       */
+      mode: "live" | "sample"
+      /** Name */
+      name: string
+      /** Passages */
+      passages: number
+      /** Progress */
+      progress: number
+      /** Provider */
+      provider: string
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "connecting" | "active" | "paused" | "error" | "revoked"
+      /** Streams */
+      streams: components["schemas"]["StreamOut"][]
+      /** Syncing */
+      syncing: boolean
+    }
     /** DevSignIn */
     DevSignIn: {
       /**
@@ -312,6 +461,48 @@ export interface components {
       email: string
       /** Name */
       name: string
+    }
+    /** ExclusionIn */
+    ExclusionIn: {
+      /** External Id */
+      external_id: string
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "channel" | "folder" | "label" | "person" | "domain"
+      /** Label */
+      label?: string | null
+      /** Provider */
+      provider: string
+    }
+    /** ExclusionList */
+    ExclusionList: {
+      /** Exclusions */
+      exclusions: components["schemas"]["ExclusionOut"][]
+    }
+    /** ExclusionOut */
+    ExclusionOut: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /** Created By */
+      created_by: string | null
+      /** External Id */
+      external_id: string
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Kind */
+      kind: string
+      /** Label */
+      label: string
+      /** Provider */
+      provider: string
     }
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -439,6 +630,28 @@ export interface components {
       token: string
       user: components["schemas"]["UserOut"]
     }
+    /** StreamOut */
+    StreamOut: {
+      /** Backfill Done */
+      backfill_done: boolean
+      /** Detail */
+      detail: string | null
+      /** Documents */
+      documents: number
+      /** Key */
+      key: string
+      /** Label */
+      label: string
+      /** Last Error */
+      last_error: string | null
+      /** Last Run At */
+      last_run_at: string | null
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "pending" | "running" | "idle" | "error" | "excluded"
+    }
     /** UserOut */
     UserOut: {
       /** Avatar Url */
@@ -514,6 +727,8 @@ export interface components {
     }
     /** WorkspaceCreate */
     WorkspaceCreate: {
+      /** Exclusions */
+      exclusions?: components["schemas"]["ExclusionIn"][] | null
       /** Name */
       name: string
       /**
@@ -536,6 +751,8 @@ export interface components {
     }
     /** WorkspaceOut */
     WorkspaceOut: {
+      /** As Of */
+      as_of?: string | null
       /**
        * Created At
        * Format: date-time
@@ -564,6 +781,8 @@ export interface components {
       size: string | null
       /** Slug */
       slug: string
+      /** Timezone */
+      timezone?: string | null
       /** Title */
       title: string | null
     }
@@ -895,6 +1114,261 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["WorkspaceOut"]
         }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  list_connections_v1_workspaces__slug__connections_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectionList"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  get_connection_v1_workspaces__slug__connections__provider__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        provider: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectionOut"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  connect_v1_workspaces__slug__connections__provider__post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        provider: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectStarted"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  disconnect_v1_workspaces__slug__connections__provider__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        provider: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  resync_v1_workspaces__slug__connections__provider__sync_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        provider: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectionOut"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  list_exclusions_v1_workspaces__slug__exclusions_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ExclusionList"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  add_exclusion_v1_workspaces__slug__exclusions_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExclusionIn"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ExclusionOut"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  remove_exclusion_v1_workspaces__slug__exclusions__exclusion_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exclusion_id: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
       }
       /** @description Validation Error */
       422: {

@@ -9,6 +9,27 @@ from muse_api.schemas.auth import UserOut
 from muse_api.schemas.common import Input
 
 
+class ExclusionIn(Input):
+    provider: str = Field(min_length=1, max_length=40)
+    kind: Literal["channel", "folder", "label", "person", "domain"]
+    external_id: str = Field(min_length=1, max_length=300)
+    label: str | None = Field(default=None, max_length=200)
+
+
+class ExclusionOut(BaseModel):
+    id: uuid.UUID
+    provider: str
+    kind: str
+    external_id: str
+    label: str
+    created_by: str | None
+    created_at: datetime
+
+
+class ExclusionList(BaseModel):
+    exclusions: list[ExclusionOut]
+
+
 class WorkspaceCreate(Input):
     name: str = Field(min_length=2, max_length=60)
     region: Literal["us", "eu"] = "us"
@@ -18,6 +39,9 @@ class WorkspaceCreate(Input):
     uses: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=8)
     # Explore Luno on the synthetic Halcyon company instead of your own tools.
     sample_data: bool = False
+    # Never read these, from the first sync on. Sample workspaces default to HR's
+    # private channel and Legal's drive when this is left out.
+    exclusions: list[ExclusionIn] | None = Field(default=None, max_length=50)
 
 
 class WorkspaceOut(BaseModel):
@@ -33,6 +57,9 @@ class WorkspaceOut(BaseModel):
     # The caller's own membership.
     role: MemberRole
     title: str | None
+    # Sample workspaces are a snapshot: the moment their story is "now".
+    as_of: datetime | None = None
+    timezone: str | None = None
 
 
 class MeOut(BaseModel):

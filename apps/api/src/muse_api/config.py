@@ -46,6 +46,22 @@ class Settings(BaseSettings):
     session_idle_days: int = 30
     session_max_days: int = 90
 
+    # ── Secrets at rest ───────────────────────────────────────────────────────
+    # OAuth tokens are envelope-encrypted. Use AWS KMS in production
+    # (MUSE_KMS_KEY_ID), or a local 32-byte key: `openssl rand -base64 32`.
+    kms_key_id: str | None = None
+    encryption_key: SecretStr | None = None
+
+    # ── Search ────────────────────────────────────────────────────────────────
+    # auto: Voyage if MUSE_VOYAGE_API_KEY is set, else OpenAI if MUSE_OPENAI_API_KEY
+    # is, else a local hashing embedder (keyword-grade; fine for trying Luno out).
+    embedding_provider: Literal["auto", "voyage", "openai", "hashing"] = "auto"
+    voyage_api_key: SecretStr | None = None
+    voyage_embed_model: str = "voyage-3.5"
+    voyage_rerank_model: str = "rerank-2.5"
+    openai_api_key: SecretStr | None = None
+    openai_embed_model: str = "text-embedding-3-small"
+
     # ── Email ─────────────────────────────────────────────────────────────────
     # outbox: write .eml files to `mail_outbox_dir` (development). smtp / resend: send.
     mail_transport: Literal["outbox", "smtp", "resend"] = "outbox"
@@ -72,6 +88,10 @@ class Settings(BaseSettings):
         if self.auth_mode == "workos" and not self.workos_configured:
             raise ConfigurationError(
                 "MUSE_AUTH_MODE=workos needs MUSE_WORKOS_CLIENT_ID and MUSE_WORKOS_API_KEY."
+            )
+        if self.is_production and not (self.kms_key_id or self.encryption_key):
+            raise ConfigurationError(
+                "Set MUSE_KMS_KEY_ID or MUSE_ENCRYPTION_KEY: OAuth tokens are encrypted at rest."
             )
         if self.is_production and self.mail_transport == "outbox":
             raise ConfigurationError(

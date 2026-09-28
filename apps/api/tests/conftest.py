@@ -8,6 +8,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from procrastinate.testing import InMemoryConnector
 from psycopg import sql
 from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
@@ -15,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engin
 from muse_api.config import Settings
 from muse_api.db import get_session
 from muse_api.main import create_app
+from muse_api.runtime import Runtime, create_runtime
+from muse_api.worker import app as job_app
 
 API_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TEST_DATABASE_URL = "postgresql+psycopg://muse:muse@localhost:5432/muse_test"
@@ -104,7 +107,18 @@ def build_app(settings: Settings, session: AsyncSession) -> FastAPI:
 
 
 @pytest.fixture
-async def client(settings: Settings, session: AsyncSession) -> AsyncIterator[AsyncClient]:
+def jobs() -> Iterator[InMemoryConnector]:
+    """Jobs the code under test enqueued, kept in memory (never in the database, so
+    nothing outlives the test's transaction). Inspect `jobs.jobs`."""
+    connector = InMemoryConnector()
+    with job_app.replace_connector(connector):
+        yield connector
+
+
+@pytest.fixture
+async def client(
+    settings: Settings, session: AsyncSession, jobs: InMemoryConnector
+) -> AsyncIterator[AsyncClient]:
     app = build_app(settings, session)
     # Run the real lifespan (startup and shutdown), not a stand-in.
     async with (
@@ -112,3 +126,11 @@ async def client(settings: Settings, session: AsyncSession) -> AsyncIterator[Asy
         AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
     ):
         yield client
+
+
+@pytest.fixture
+async def runtime(settings: Settings, engine: AsyncEngine) -> AsyncIterator[Runtime]:
+    """What jobs run with, for calling pipeline services directly in tests."""
+    rt = create_runtime(settings, engine=engine)
+    yield rt
+    await rt.http.aclose()

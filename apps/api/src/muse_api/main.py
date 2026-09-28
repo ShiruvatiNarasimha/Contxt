@@ -1,29 +1,34 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import httpx
 from fastapi import FastAPI
 
 from muse_api.config import Settings, get_settings
-from muse_api.db import create_engine, create_sessionmaker
 from muse_api.errors import install_error_handlers
+from muse_api.jobs import context as job_context
 from muse_api.log import configure_logging
 from muse_api.middleware import RequestContextMiddleware
-from muse_api.routers import auth, health, members, waitlist, workspaces
+from muse_api.routers import auth, connections, health, members, waitlist, workspaces
+from muse_api.runtime import create_runtime
+from muse_api.worker import app as job_app
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    engine = create_engine(app.state.settings)
-    app.state.sessionmaker = create_sessionmaker(engine)
+    runtime = create_runtime(app.state.settings)
+    app.state.runtime = runtime
+    app.state.sessionmaker = runtime.sessionmaker
     # One client per process for outbound calls (WorkOS, providers): pooled
     # connections, and tests intercept it with respx.
-    app.state.http = httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=5.0))
+    app.state.http = runtime.http
+    job_context.set_runtime(runtime)
     try:
-        yield
+        # The API enqueues jobs; workers run them (`make dev-worker`).
+        async with job_app.open_async():
+            yield
     finally:
-        await app.state.http.aclose()
-        await engine.dispose()
+        job_context.set_runtime(None)
+        await runtime.close()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -53,4 +58,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(workspaces.router)
     app.include_router(members.router)
+    app.include_router(connections.router)
     return app

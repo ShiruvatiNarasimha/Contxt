@@ -2,6 +2,7 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -23,19 +24,33 @@ def database_url() -> str:
     return url or get_settings().database_url
 
 
+def include_name(name: str | None, type_: str, parent_names: object) -> bool:
+    """Leave objects Luno doesn't model out of autogenerate: Procrastinate's queue tables
+    come from its vendored schema (migrations/sql/), not from our metadata."""
+    if type_ == "table":
+        return not (name or "").startswith("procrastinate_")
+    return True
+
+
 def run_migrations_offline() -> None:
     context.configure(
         url=database_url(),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_name=include_name,
     )
     with context.begin_transaction():
         context.run_migrations()
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    # Reflection doesn't know pgvector's type unless told; without this every
+    # `alembic check` would report the embedding column as changed.
+    connection.dialect.ischema_names["vector"] = Vector
+    context.configure(
+        connection=connection, target_metadata=target_metadata, include_name=include_name
+    )
     with context.begin_transaction():
         context.run_migrations()
 

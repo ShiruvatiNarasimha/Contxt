@@ -32,6 +32,8 @@ def workspace_out(access: WorkspaceAccess) -> WorkspaceOut:
         onboarded_at=w.onboarded_at,
         role=access.role,
         title=access.title,
+        as_of=w.settings.get("as_of"),
+        timezone=w.settings.get("timezone"),
     )
 
 
@@ -58,7 +60,9 @@ async def update_me(data: ProfileUpdate, auth: CurrentUser, session: SessionDep)
 async def create_workspace(
     data: WorkspaceCreate, auth: CurrentUser, session: SessionDep
 ) -> WorkspaceOut:
-    access = await workspace_service.create_workspace(session, user_id=auth.user_id, data=data)
+    access = await workspace_service.create_workspace(
+        session, user_id=auth.user_id, user_name=auth.name, user_email=auth.email, data=data
+    )
     return workspace_out(access)
 
 

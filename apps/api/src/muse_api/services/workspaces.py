@@ -15,8 +15,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from muse_api import tenancy
 from muse_api.ids import uuid7
-from muse_api.models import MemberRole, Membership, MemberStatus, Region, User, Workspace
+from muse_api.models import (
+    Exclusion,
+    ExclusionKind,
+    MemberRole,
+    Membership,
+    MemberStatus,
+    Region,
+    User,
+    Workspace,
+)
 from muse_api.schemas.workspaces import WorkspaceCreate
+from muse_api.services import sample
 
 log = structlog.get_logger(__name__)
 
@@ -67,7 +77,12 @@ class WorkspaceAccess:
 
 
 async def create_workspace(
-    session: AsyncSession, *, user_id: uuid.UUID, data: WorkspaceCreate
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    user_name: str,
+    user_email: str,
+    data: WorkspaceCreate,
 ) -> WorkspaceAccess:
     """Create a workspace with the caller as its owner.
 
@@ -105,6 +120,32 @@ async def create_workspace(
                 last_active_at=datetime.now(UTC),
             )
         )
+        exclusions = [
+            (e.provider, ExclusionKind(e.kind), e.external_id, e.label)
+            for e in data.exclusions or []
+        ]
+        if data.sample_data:
+            if data.exclusions is None:
+                exclusions = [(p, k, x, None) for p, k, x in sample.DEFAULT_EXCLUSIONS]
+            await sample.seed(
+                session,
+                workspace_id=workspace_id,
+                workspace_name=data.name,
+                owner_id=user_id,
+                owner_name=user_name,
+                owner_email=user_email,
+            )
+        for provider, kind, external_id, label in exclusions:
+            session.add(
+                Exclusion(
+                    workspace_id=workspace_id,
+                    provider=provider,
+                    kind=kind,
+                    external_id=external_id,
+                    label=label or external_id,
+                    created_by=user_id,
+                )
+            )
         workspace = (
             await session.execute(select(Workspace).where(Workspace.id == workspace_id))
         ).scalar_one()

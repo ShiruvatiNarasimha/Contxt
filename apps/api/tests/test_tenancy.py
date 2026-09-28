@@ -16,25 +16,50 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from muse_api import tenancy
 from muse_api.config import Settings
 from muse_api.db import create_engine
-from muse_api.models import TENANT_TABLES, Base
+from muse_api.models import TENANT_TABLES, Base, Secret
+from muse_api.runtime import Runtime
+from muse_api.services import sync
 from tests.factories import create_workspace, sign_in
 
 
 @pytest.fixture
-async def two_workspaces(client: AsyncClient) -> tuple[uuid.UUID, uuid.UUID]:
-    a = await sign_in(client, "a@alpha.io")
-    b = await sign_in(client, "b@beta.io")
-    alpha = await create_workspace(client, a, "Alpha")
-    beta = await create_workspace(client, b, "Beta")
-    # One row in every tenant table for each workspace.
-    for who, slug in ((a, "alpha"), (b, "beta")):
+async def two_workspaces(
+    client: AsyncClient, session: AsyncSession, runtime: Runtime
+) -> tuple[uuid.UUID, uuid.UUID]:
+    """Two sample workspaces with rows in every tenant table, made by the real code
+    paths: seeding, invitations, connecting, syncing, storing a secret."""
+    ids = []
+    for email, name in (("a@alpha.io", "Alpha"), ("b@beta.io", "Beta")):
+        who = await sign_in(client, email)
+        created = await create_workspace(client, who, name, sample_data=True)
+        slug, workspace_id = str(created["slug"]), uuid.UUID(str(created["id"]))
         invited = await client.post(
             f"/v1/workspaces/{slug}/invitations",
             json={"emails": [f"new@{slug}.io"]},
             headers=who.headers,
         )
         assert invited.status_code == 201, invited.text
-    return uuid.UUID(str(alpha["id"])), uuid.UUID(str(beta["id"]))
+        connected = await client.post(
+            f"/v1/workspaces/{slug}/connections/slack", headers=who.headers
+        )
+        assert connected.status_code == 202, connected.text
+        connection_id = uuid.UUID(connected.json()["connection"]["id"])
+        tenancy.bind(session, workspace_id=workspace_id, user_id=None)
+        streams = await sync.start(session, runtime, workspace_id, connection_id)
+        await sync.page(session, runtime, workspace_id, connection_id, streams[0])
+        envelope = await runtime.encryptor.encrypt(b"{}", workspace_id=workspace_id)
+        async with session.begin():
+            session.add(
+                Secret(
+                    workspace_id=workspace_id,
+                    purpose="test",
+                    ciphertext=envelope.ciphertext,
+                    encrypted_dek=envelope.encrypted_dek,
+                    key_id=envelope.key_id,
+                )
+            )
+        ids.append(workspace_id)
+    return ids[0], ids[1]
 
 
 def test_every_table_with_workspace_id_is_registered_as_a_tenant_table() -> None:

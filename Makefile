@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 API := cd apps/api &&
 
-.PHONY: help setup db-up db-down db-migrate db-revision dev-api dev-web gen-api test lint typecheck fmt check
+.PHONY: help setup db-up db-down db-migrate db-revision dev-api dev-worker dev-web gen-api test lint typecheck fmt check
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "} {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -26,6 +26,9 @@ db-revision: ## New migration from model changes: make db-revision m="add docume
 
 dev-api: ## API on http://localhost:8000 with reload
 	$(API) uv run uvicorn --factory muse_api.main:create_app --reload --port 8000
+
+dev-worker: ## Background worker (sync, ingestion, embeddings…)
+	$(API) uv run procrastinate --app=muse_api.worker.app worker
 
 dev-web: ## Web on http://localhost:3000
 	pnpm dev
