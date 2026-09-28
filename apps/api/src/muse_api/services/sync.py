@@ -89,7 +89,10 @@ async def start(
     """Refresh the connection's directory and streams. Returns the streams to sync."""
     async with session.begin():
         connection = await session.get(Connection, connection_id)
-        if connection is None or connection.status == ConnectionStatus.revoked:
+        if connection is None or connection.status in (
+            ConnectionStatus.revoked,
+            ConnectionStatus.paused,
+        ):
             return []
         ctx = await _context(session, rt, workspace_id, connection)
     try:
@@ -214,7 +217,8 @@ async def page(
         if (
             connection is None
             or state is None
-            or connection.status in (ConnectionStatus.revoked, ConnectionStatus.error)
+            or connection.status
+            in (ConnectionStatus.revoked, ConnectionStatus.error, ConnectionStatus.paused)
             or state.status == SyncStatus.excluded
         ):
             return PageOutcome(more=False)

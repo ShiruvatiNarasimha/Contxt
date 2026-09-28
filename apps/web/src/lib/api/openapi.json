@@ -1,6 +1,42 @@
 {
   "components": {
     "schemas": {
+      "ActivityOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "required": [
+          "at",
+          "actor",
+          "action",
+          "detail"
+        ],
+        "title": "ActivityOut",
+        "type": "object"
+      },
       "AuthConfig": {
         "description": "How people sign in on this deployment. The sign-in page renders from this.",
         "properties": {
@@ -44,6 +80,21 @@
           "url"
         ],
         "title": "AuthorizationURL",
+        "type": "object"
+      },
+      "ConnectRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "exclude": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Exclude",
+            "type": "array"
+          }
+        },
+        "title": "ConnectRequest",
         "type": "object"
       },
       "ConnectStarted": {
@@ -102,6 +153,13 @@
       },
       "ConnectionOut": {
         "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityOut"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
           "connected_at": {
             "anyOf": [
               {
@@ -226,6 +284,20 @@
           "streams"
         ],
         "title": "ConnectionOut",
+        "type": "object"
+      },
+      "ConnectionUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "title": "ConnectionUpdate",
         "type": "object"
       },
       "DevSignIn": {
@@ -683,6 +755,27 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "StreamExclusion": {
+        "additionalProperties": false,
+        "properties": {
+          "excluded": {
+            "title": "Excluded",
+            "type": "boolean"
+          },
+          "stream": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Stream",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stream",
+          "excluded"
+        ],
+        "title": "StreamExclusion",
+        "type": "object"
+      },
       "StreamOut": {
         "properties": {
           "backfill_done": {
@@ -758,6 +851,62 @@
           "last_error"
         ],
         "title": "StreamOut",
+        "type": "object"
+      },
+      "StreamPreview": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "excludable": {
+            "title": "Excludable",
+            "type": "boolean"
+          },
+          "excluded": {
+            "title": "Excluded",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "detail",
+          "excludable",
+          "excluded"
+        ],
+        "title": "StreamPreview",
+        "type": "object"
+      },
+      "StreamPreviewList": {
+        "properties": {
+          "streams": {
+            "items": {
+              "$ref": "#/components/schemas/StreamPreview"
+            },
+            "title": "Streams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "streams"
+        ],
+        "title": "StreamPreviewList",
         "type": "object"
       },
       "UserOut": {
@@ -1776,8 +1925,76 @@
           "connections"
         ]
       },
+      "patch": {
+        "description": "Pause (keep what was read, read nothing new) or resume from the saved cursors.",
+        "operationId": "update_connection_v1_workspaces__slug__connections__provider__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 48,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Connection",
+        "tags": [
+          "connections"
+        ]
+      },
       "post": {
-        "description": "Connect a tool for the whole workspace and start reading it.",
+        "description": "Connect a tool for the whole workspace and start reading it. Streams listed in\n`exclude` become exclusions before anything is fetched.",
         "operationId": "connect_v1_workspaces__slug__connections__provider__post",
         "parameters": [
           {
@@ -1802,6 +2019,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConnectRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "content": {
@@ -1830,6 +2064,136 @@
           }
         ],
         "summary": "Connect",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{slug}/connections/{provider}/exclusion": {
+      "put": {
+        "description": "Leave one stream (a channel, a folder) out, or read it again.",
+        "operationId": "set_stream_exclusion_v1_workspaces__slug__connections__provider__exclusion_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 48,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StreamExclusion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Stream Exclusion",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{slug}/connections/{provider}/streams": {
+      "get": {
+        "description": "What connecting the tool would read, so people can leave things out first.",
+        "operationId": "preview_streams_v1_workspaces__slug__connections__provider__streams_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 48,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamPreviewList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Streams",
         "tags": [
           "connections"
         ]

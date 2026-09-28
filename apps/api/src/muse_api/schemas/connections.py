@@ -2,7 +2,9 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from muse_api.schemas.common import Input
 
 
 class StreamOut(BaseModel):
@@ -14,6 +16,13 @@ class StreamOut(BaseModel):
     backfill_done: bool
     last_run_at: datetime | None
     last_error: str | None
+
+
+class ActivityOut(BaseModel):
+    at: datetime
+    actor: str
+    action: str
+    detail: str | None
 
 
 class ConnectionOut(BaseModel):
@@ -33,6 +42,8 @@ class ConnectionOut(BaseModel):
     # 0–1, streams read then passages embedded.
     progress: float
     streams: list[StreamOut]
+    # Newest first; only on single-connection reads.
+    activity: list[ActivityOut] = Field(default_factory=list)
 
 
 class ConnectionList(BaseModel):
@@ -42,7 +53,34 @@ class ConnectionList(BaseModel):
     available: list[str]
 
 
+class StreamPreview(BaseModel):
+    key: str
+    label: str
+    detail: str | None
+    # Can be left out (a channel, a folder) — becomes an exclusion before any fetch.
+    excludable: bool
+    excluded: bool
+
+
+class StreamPreviewList(BaseModel):
+    streams: list[StreamPreview]
+
+
+class ConnectRequest(Input):
+    # Stream keys (from the preview) to never read.
+    exclude: list[str] = Field(default_factory=list, max_length=200)
+
+
 class ConnectStarted(BaseModel):
     connection: ConnectionOut | None
     # For real tools: where to send the browser to grant access.
     authorize_url: str | None = None
+
+
+class ConnectionUpdate(Input):
+    paused: bool
+
+
+class StreamExclusion(Input):
+    stream: str = Field(min_length=1, max_length=300)
+    excluded: bool

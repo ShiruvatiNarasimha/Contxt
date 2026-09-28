@@ -368,3 +368,89 @@ async def test_only_admins_connect_tools(halcyon: Halcyon, client: AsyncClient) 
         f"/v1/workspaces/{halcyon.slug}/connections/slack", headers=sam.headers
     )
     assert response.status_code == 403
+
+
+async def test_streams_left_out_when_connecting_are_never_fetched(
+    halcyon: Halcyon, client: AsyncClient, session: AsyncSession, runtime: Runtime
+) -> None:
+    preview = await client.get(
+        f"/v1/workspaces/{halcyon.slug}/connections/slack/streams", headers=halcyon.owner.headers
+    )
+    streams = {s["key"]: s for s in preview.json()["streams"]}
+    assert streams["#eng-atlas"]["excludable"] is True
+    assert streams["#people-ops"]["excluded"] is True  # the sample workspace default
+
+    response = await client.post(
+        f"/v1/workspaces/{halcyon.slug}/connections/slack",
+        json={"exclude": ["#eng-atlas"]},
+        headers=halcyon.owner.headers,
+    )
+    assert response.status_code == 202
+    connection_id = uuid.UUID(response.json()["connection"]["id"])
+    stats = await run_sync(session, runtime, halcyon, connection_id)
+    assert stats.created > 0
+    async with session.begin():
+        read = (
+            await session.execute(
+                select(func.count()).select_from(Document).where(Document.stream == "#eng-atlas")
+            )
+        ).scalar_one()
+    assert read == 0
+
+
+async def test_pausing_stops_reading_and_resuming_continues(
+    halcyon: Halcyon, client: AsyncClient, session: AsyncSession, runtime: Runtime
+) -> None:
+    connection_id = await connect(client, halcyon, "notion")
+    paused = await client.patch(
+        f"/v1/workspaces/{halcyon.slug}/connections/notion",
+        json={"paused": True},
+        headers=halcyon.owner.headers,
+    )
+    assert paused.status_code == 200
+    assert paused.json()["status"] == "paused"
+    assert await sync.start(session, runtime, halcyon.id, connection_id) == []
+
+    resumed = await client.patch(
+        f"/v1/workspaces/{halcyon.slug}/connections/notion",
+        json={"paused": False},
+        headers=halcyon.owner.headers,
+    )
+    assert resumed.json()["status"] == "active"
+    assert (await run_sync(session, runtime, halcyon, connection_id)).created > 0
+    detail = (
+        await client.get(
+            f"/v1/workspaces/{halcyon.slug}/connections/notion", headers=halcyon.owner.headers
+        )
+    ).json()
+    assert [a["action"] for a in detail["activity"]][:3] == ["resumed", "paused", "connected"]
+
+
+async def test_toggling_a_stream_from_the_connection_page(
+    halcyon: Halcyon, client: AsyncClient, session: AsyncSession, runtime: Runtime
+) -> None:
+    connection_id = await connect(client, halcyon, "slack")
+    await run_sync(session, runtime, halcyon, connection_id)
+    off = await client.put(
+        f"/v1/workspaces/{halcyon.slug}/connections/slack/exclusion",
+        json={"stream": "#general", "excluded": True},
+        headers=halcyon.owner.headers,
+    )
+    assert off.status_code == 200
+    await run_sync(session, runtime, halcyon, connection_id)
+    streams = {
+        s["key"]: s
+        for s in (
+            await client.get(
+                f"/v1/workspaces/{halcyon.slug}/connections/slack", headers=halcyon.owner.headers
+            )
+        ).json()["streams"]
+    }
+    assert streams["#general"]["status"] == "excluded"
+    assert streams["#general"]["documents"] == 0
+    bad = await client.put(
+        f"/v1/workspaces/{halcyon.slug}/connections/slack/exclusion",
+        json={"stream": "no such thing", "excluded": True},
+        headers=halcyon.owner.headers,
+    )
+    assert bad.status_code == 400

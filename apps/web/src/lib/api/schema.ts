@@ -238,7 +238,8 @@ export interface paths {
     put?: never
     /**
      * Connect
-     * @description Connect a tool for the whole workspace and start reading it.
+     * @description Connect a tool for the whole workspace and start reading it. Streams listed in
+     *     `exclude` become exclusions before anything is fetched.
      */
     post: operations["connect_v1_workspaces__slug__connections__provider__post"]
     /**
@@ -246,6 +247,50 @@ export interface paths {
      * @description Stop using a tool at once; everything read from it is deleted by a job.
      */
     delete: operations["disconnect_v1_workspaces__slug__connections__provider__delete"]
+    options?: never
+    head?: never
+    /**
+     * Update Connection
+     * @description Pause (keep what was read, read nothing new) or resume from the saved cursors.
+     */
+    patch: operations["update_connection_v1_workspaces__slug__connections__provider__patch"]
+    trace?: never
+  }
+  "/v1/workspaces/{slug}/connections/{provider}/exclusion": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Set Stream Exclusion
+     * @description Leave one stream (a channel, a folder) out, or read it again.
+     */
+    put: operations["set_stream_exclusion_v1_workspaces__slug__connections__provider__exclusion_put"]
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/workspaces/{slug}/connections/{provider}/streams": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Preview Streams
+     * @description What connecting the tool would read, so people can leave things out first.
+     */
+    get: operations["preview_streams_v1_workspaces__slug__connections__provider__streams_get"]
+    put?: never
+    post?: never
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -379,6 +424,20 @@ export interface paths {
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    /** ActivityOut */
+    ActivityOut: {
+      /** Action */
+      action: string
+      /** Actor */
+      actor: string
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string
+      /** Detail */
+      detail: string | null
+    }
     /**
      * AuthConfig
      * @description How people sign in on this deployment. The sign-in page renders from this.
@@ -397,6 +456,11 @@ export interface components {
       /** Url */
       url: string
     }
+    /** ConnectRequest */
+    ConnectRequest: {
+      /** Exclude */
+      exclude?: string[]
+    }
     /** ConnectStarted */
     ConnectStarted: {
       /** Authorize Url */
@@ -412,6 +476,8 @@ export interface components {
     }
     /** ConnectionOut */
     ConnectionOut: {
+      /** Activity */
+      activity?: components["schemas"]["ActivityOut"][]
       /** Connected At */
       connected_at: string | null
       /** Connected By */
@@ -451,6 +517,11 @@ export interface components {
       streams: components["schemas"]["StreamOut"][]
       /** Syncing */
       syncing: boolean
+    }
+    /** ConnectionUpdate */
+    ConnectionUpdate: {
+      /** Paused */
+      paused: boolean
     }
     /** DevSignIn */
     DevSignIn: {
@@ -630,6 +701,13 @@ export interface components {
       token: string
       user: components["schemas"]["UserOut"]
     }
+    /** StreamExclusion */
+    StreamExclusion: {
+      /** Excluded */
+      excluded: boolean
+      /** Stream */
+      stream: string
+    }
     /** StreamOut */
     StreamOut: {
       /** Backfill Done */
@@ -651,6 +729,24 @@ export interface components {
        * @enum {string}
        */
       status: "pending" | "running" | "idle" | "error" | "excluded"
+    }
+    /** StreamPreview */
+    StreamPreview: {
+      /** Detail */
+      detail: string | null
+      /** Excludable */
+      excludable: boolean
+      /** Excluded */
+      excluded: boolean
+      /** Key */
+      key: string
+      /** Label */
+      label: string
+    }
+    /** StreamPreviewList */
+    StreamPreviewList: {
+      /** Streams */
+      streams: components["schemas"]["StreamPreview"][]
     }
     /** UserOut */
     UserOut: {
@@ -1199,7 +1295,11 @@ export interface operations {
       }
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["ConnectRequest"] | null
+      }
+    }
     responses: {
       /** @description Successful Response */
       202: {
@@ -1240,6 +1340,110 @@ export interface operations {
         }
         content: {
           "application/json": unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  update_connection_v1_workspaces__slug__connections__provider__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        provider: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConnectionUpdate"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectionOut"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  set_stream_exclusion_v1_workspaces__slug__connections__provider__exclusion_put: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        provider: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StreamExclusion"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectionOut"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  preview_streams_v1_workspaces__slug__connections__provider__streams_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        provider: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["StreamPreviewList"]
         }
       }
       /** @description Validation Error */

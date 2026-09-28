@@ -9,18 +9,22 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+import httpx
 from fastapi import HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from muse_api.connectors.registry import LIVE, sample_providers
+from muse_api.connectors.base import ConnectorContext, StreamInfo
+from muse_api.connectors.registry import LIVE, connector_for, sample_providers
 from muse_api.models import (
     Chunk,
     Connection,
     ConnectionMode,
     ConnectionStatus,
     Document,
+    Exclusion,
+    ExclusionKind,
     SyncState,
     SyncStatus,
     User,
@@ -186,6 +190,33 @@ def available(access: WorkspaceAccess, provider: str) -> bool:
     return provider in LIVE
 
 
+async def preview_streams(
+    session: AsyncSession, access: WorkspaceAccess, provider: str, http: httpx.AsyncClient
+) -> list[tuple[StreamInfo, bool]]:
+    """What connecting `provider` would read, before connecting it, with whether each
+    stream is already excluded. Only the sample company knows this in advance; real
+    tools list their streams after access is granted."""
+    if not access.workspace.sample_data or provider not in sample_providers():
+        return []
+    ctx = ConnectorContext(
+        workspace_id=access.workspace.id,
+        workspace_name=access.workspace.name,
+        connection_id=uuid.UUID(int=0),
+        mode=ConnectionMode.sample,
+        settings={},
+        http=http,
+    )
+    streams = await connector_for(provider, ConnectionMode.sample).streams(ctx)
+    async with session.begin():
+        excluded = {
+            (e.kind, e.external_id)
+            for e in (
+                await session.execute(select(Exclusion).where(Exclusion.provider == provider))
+            ).scalars()
+        }
+    return [(s, s.exclusion is not None and s.exclusion in excluded) for s in streams]
+
+
 async def connect(
     session: AsyncSession,
     access: WorkspaceAccess,
@@ -193,8 +224,11 @@ async def connect(
     user_id: uuid.UUID,
     user_name: str,
     provider: str,
+    exclude: list[tuple[ExclusionKind, str, str]] | None = None,
 ) -> uuid.UUID:
-    """Create (or revive) the workspace's connection to `provider`, ready to sync."""
+    """Create (or revive) the workspace's connection to `provider`, ready to sync.
+    `exclude` lists (kind, external id, label) targets never to read, recorded before
+    the first sync can fetch anything."""
     if provider not in PROVIDER_NAMES:
         raise HTTPException(404, "Luno doesn’t know that tool.")
     sample = access.workspace.sample_data
@@ -245,6 +279,19 @@ async def connect(
                 )
             )
         ).scalar_one()
+        for kind, external_id, label in exclude or []:
+            await session.execute(
+                insert(Exclusion)
+                .values(
+                    workspace_id=workspace_id,
+                    provider=provider,
+                    kind=kind,
+                    external_id=external_id,
+                    label=label,
+                    created_by=user_id,
+                )
+                .on_conflict_do_nothing(constraint="uq_exclusions_target")
+            )
         audit.add(
             session,
             workspace_id=workspace_id,
@@ -313,4 +360,40 @@ async def connection_id_for(session: AsyncSession, provider: str) -> uuid.UUID:
         ).scalar_one_or_none()
     if connection_id is None:
         raise HTTPException(404, "That tool isn’t connected.")
+    return connection_id
+
+
+async def set_paused(
+    session: AsyncSession,
+    access: WorkspaceAccess,
+    *,
+    user_id: uuid.UUID,
+    user_name: str,
+    provider: str,
+    paused: bool,
+) -> uuid.UUID:
+    async with session.begin():
+        connection_id = (
+            await session.execute(
+                update(Connection)
+                .where(
+                    Connection.provider == provider,
+                    Connection.owner_user_id.is_(None),
+                    Connection.status != ConnectionStatus.revoked,
+                )
+                .values(status=ConnectionStatus.paused if paused else ConnectionStatus.active)
+                .returning(Connection.id)
+            )
+        ).scalar_one_or_none()
+        if connection_id is None:
+            raise HTTPException(404, "That tool isn’t connected.")
+        audit.add(
+            session,
+            workspace_id=access.workspace.id,
+            actor=audit.Actor.user(user_id, user_name),
+            action="paused" if paused else "resumed",
+            category="connection",
+            target=("connection", str(connection_id), provider_name(provider)),
+            detail="What was read stays; nothing new is read" if paused else None,
+        )
     return connection_id

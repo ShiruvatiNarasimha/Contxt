@@ -72,3 +72,33 @@ export const getInvitations = cache(async (slug: string): Promise<ApiInvitation[
   if (!data) throw new Error(`GET /v1/workspaces/{slug}/invitations failed with ${response.status}`)
   return data.invitations
 })
+
+export type ApiConnections = Schemas["ConnectionList"]
+
+export const getConnections = cache(async (slug: string): Promise<ApiConnections> => {
+  const next = `/${slug}/connections`
+  const { api } = await requireApi(next)
+  const { data, response } = await api.GET("/v1/workspaces/{slug}/connections", {
+    params: { path: { slug } },
+  })
+  if (response.status === 401) sessionEnded(next)
+  if (!data) throw new Error(`GET /v1/workspaces/{slug}/connections failed with ${response.status}`)
+  return data
+})
+
+export type ApiConnection = Schemas["ConnectionOut"]
+
+/** One connection with its streams and activity, or null when it isn’t connected. */
+export const getConnection = cache(
+  async (slug: string, provider: string): Promise<ApiConnection | null> => {
+    const next = `/${slug}/connections/${provider}`
+    const { api } = await requireApi(next)
+    const { data, response } = await api.GET("/v1/workspaces/{slug}/connections/{provider}", {
+      params: { path: { slug, provider } },
+    })
+    if (response.status === 401) sessionEnded(next)
+    if (response.status === 404) return null
+    if (!data) throw new Error(`GET connection failed with ${response.status}`)
+    return data
+  },
+)
