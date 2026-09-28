@@ -9,7 +9,6 @@ import { canOpen } from "@/lib/demo/access"
 import { approve, reject, useLiveActions } from "@/lib/demo/actions-client"
 import { candidates, selectBrief } from "@/lib/demo/briefs"
 import { docById } from "@/lib/demo/corpus"
-import { syncProgress, useNow } from "@/lib/demo/hooks"
 import {
   daily,
   lastDays,
@@ -20,7 +19,8 @@ import {
   MINUTES_SAVED_PER_ANSWER,
 } from "@/lib/demo/insights"
 import { conflicts, decisions, entities } from "@/lib/demo/knowledge"
-import { connectorById, halcyonTools, type AppId } from "@/lib/demo/providers"
+import { count, percent, stateLabel, stateOf } from "@/lib/connections/status"
+import { connectorById, halcyonTools, isConnectorId, type AppId } from "@/lib/demo/providers"
 import { useStore } from "@/lib/demo/store"
 import { DEMO_NOW, ago, fmtLongDate, greeting } from "@/lib/demo/time"
 import { cn } from "@/lib/utils"
@@ -466,10 +466,9 @@ function ChangesPanel() {
 }
 
 function SourcesPanel() {
-  const { base, connections } = useAppSession()
-  const now = useNow()
-  const connected = halcyonTools.filter((id) => connections[id])
-  const missing = halcyonTools.filter((id) => !connections[id])
+  const { base, connections, available } = useAppSession()
+  const connected = Object.values(connections).filter((c) => c !== undefined)
+  const missing = halcyonTools.filter((id) => available.includes(id) && !connections[id])
 
   return (
     <Panel>
@@ -483,25 +482,32 @@ function SourcesPanel() {
         }
       />
       <ul className="divide-y divide-rule">
-        {connected.map((id) => {
-          const c = connectorById[id]
-          const p = syncProgress(connections[id]?.at ?? 0, now)
-          const syncing = now > 0 && p < 1
+        {connected.map((c) => {
+          const state = stateOf(c)
+          const busy = state === "reading" || state === "connecting"
           return (
-            <li key={id} className="flex items-center gap-3 px-4 py-2.5">
-              <LogoTile id={id} size="sm" />
+            <li key={c.provider} className="flex items-center gap-3 px-4 py-2.5">
+              {isConnectorId(c.provider) ? <LogoTile id={c.provider} size="sm" /> : null}
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-medium">{c.name}</p>
                 <p className="truncate font-mono text-[11px] text-ink-3">
-                  {syncing
-                    ? `Reading history · ${Math.round(p * 100)}%`
-                    : `${c.documents.toLocaleString("en-US")} ${c.unit} · fresh within ${c.lag}`}
+                  {busy
+                    ? `Reading · ${percent(c.progress)}%`
+                    : state === "ready"
+                      ? `${count(c.documents, "document")} · up to date`
+                      : stateLabel(c)}
                 </p>
               </div>
               <span
                 className={cn(
                   "size-1.5 shrink-0 rounded-full",
-                  syncing ? "live-dot bg-signal text-signal" : "bg-ok",
+                  busy
+                    ? "live-dot bg-signal text-signal"
+                    : state === "ready"
+                      ? "bg-ok"
+                      : state === "failing"
+                        ? "bg-signal"
+                        : "bg-rule-strong",
                 )}
               />
             </li>

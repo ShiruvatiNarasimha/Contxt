@@ -44,6 +44,13 @@ class WorkspaceCreate(Input):
     exclusions: list[ExclusionIn] | None = Field(default=None, max_length=50)
 
 
+class WorkspaceUpdate(Input):
+    name: str | None = Field(default=None, min_length=2, max_length=60)
+    size: str | None = Field(default=None, max_length=20)
+    # Setup is finished (onboarding's last step). Can't be undone.
+    onboarded: bool = False
+
+
 class WorkspaceOut(BaseModel):
     id: uuid.UUID
     slug: str

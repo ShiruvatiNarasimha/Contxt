@@ -11,7 +11,7 @@ workspaces answer "as of" that morning (see `reference_now`).
 
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 from functools import cache
@@ -53,6 +53,28 @@ _KINDS = {
     "page": DocumentKind.page,
     "run": DocumentKind.ci_run,
 }
+
+# What people call each kind of sample document: (one, many).
+_NOUNS = {
+    "thread": ("thread", "threads"),
+    "email": ("email thread", "email threads"),
+    "doc": ("doc", "docs"),
+    "sheet": ("sheet", "sheets"),
+    "slides": ("deck", "decks"),
+    "ticket": ("issue", "issues"),
+    "pull_request": ("pull request", "pull requests"),
+    "meeting": ("meeting", "meetings"),
+    "event": ("event", "events"),
+    "deal": ("deal", "deals"),
+    "page": ("page", "pages"),
+    "run": ("workflow run", "workflow runs"),
+}
+
+
+def _count(n: int, kind: str) -> str:
+    one, many = _NOUNS.get(kind, ("item", "items"))
+    return f"{n} {one if n == 1 else many}"
+
 
 # Sample groups that are channels in their tool (members see them as a conversation).
 _CHANNEL_GROUPS = {"deal-acme", "people-ops", "pellam-shared", "orbit-shared"}
@@ -236,17 +258,17 @@ class SampleConnector:
         return Directory()
 
     async def streams(self, ctx: ConnectorContext) -> list[StreamInfo]:
-        grouped: dict[str, int] = defaultdict(int)
+        grouped: dict[str, Counter[str]] = defaultdict(Counter)
         for d in self._docs():
-            grouped[stream_of(d)] += 1
+            grouped[stream_of(d)][d["kind"]] += 1
         return [
             StreamInfo(
                 key=key,
                 label=key,
-                detail=f"{n} {'item' if n == 1 else 'items'} in the sample",
+                detail=", ".join(_count(n, kind) for kind, n in kinds.most_common()),
                 exclusion=_exclusion_for(key),
             )
-            for key, n in sorted(grouped.items())
+            for key, kinds in sorted(grouped.items())
         ]
 
     async def sync(

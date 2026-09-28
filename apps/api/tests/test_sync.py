@@ -100,6 +100,19 @@ async def test_a_sample_workspace_starts_with_the_company_directory(
     assert closure > principals
     workspace = (await client.get("/v1/workspaces/halcyon", headers=halcyon.owner.headers)).json()
     assert workspace["as_of"] == "2026-09-24T09:12:00-04:00"
+    listed = (
+        await client.get("/v1/workspaces/halcyon/connections", headers=halcyon.owner.headers)
+    ).json()
+    assert listed["people"] == people
+    assert set(listed["available"]) == {
+        "slack",
+        "google",
+        "teams",
+        "notion",
+        "linear",
+        "github",
+        "hubspot",
+    }
 
 
 # ── Connect and sync ─────────────────────────────────────────────────────────
@@ -431,26 +444,73 @@ async def test_toggling_a_stream_from_the_connection_page(
 ) -> None:
     connection_id = await connect(client, halcyon, "slack")
     await run_sync(session, runtime, halcyon, connection_id)
+    general = "#general · all-hands"
+    assert general in await visible_titles(session, await _me(session, halcyon))
+
     off = await client.put(
         f"/v1/workspaces/{halcyon.slug}/connections/slack/exclusion",
         json={"stream": "#general", "excluded": True},
         headers=halcyon.owner.headers,
     )
     assert off.status_code == 200
-    await run_sync(session, runtime, halcyon, connection_id)
-    streams = {
-        s["key"]: s
-        for s in (
-            await client.get(
-                f"/v1/workspaces/{halcyon.slug}/connections/slack", headers=halcyon.owner.headers
-            )
-        ).json()["streams"]
-    }
+    streams = {s["key"]: s for s in off.json()["streams"]}
     assert streams["#general"]["status"] == "excluded"
-    assert streams["#general"]["documents"] == 0
+    assert streams["#general"]["excludable"] is True
+    # Hidden at once, before any job runs…
+    assert general not in await visible_titles(session, await _me(session, halcyon))
+    # …and its passages deleted for good by the next sync start.
+    await run_sync(session, runtime, halcyon, connection_id)
+    passages = (
+        select(func.count())
+        .select_from(Chunk)
+        .join(Document, Document.id == Chunk.document_id)
+        .where(Document.stream == "#general")
+    )
+    assert await count(session, passages) == 0
+    detail = (
+        await client.get(
+            f"/v1/workspaces/{halcyon.slug}/connections/slack", headers=halcyon.owner.headers
+        )
+    ).json()
+    assert {s["key"]: s["documents"] for s in detail["streams"]}["#general"] == 0
+    assert detail["activity"][0]["action"] == "excluded"
+
+    on = await client.put(
+        f"/v1/workspaces/{halcyon.slug}/connections/slack/exclusion",
+        json={"stream": "#general", "excluded": False},
+        headers=halcyon.owner.headers,
+    )
+    assert {s["key"]: s for s in on.json()["streams"]}["#general"]["status"] == "pending"
+    await run_sync(session, runtime, halcyon, connection_id)
+    assert general in await visible_titles(session, await _me(session, halcyon))
+    assert await count(session, passages) > 0
+
     bad = await client.put(
         f"/v1/workspaces/{halcyon.slug}/connections/slack/exclusion",
         json={"stream": "no such thing", "excluded": True},
         headers=halcyon.owner.headers,
     )
     assert bad.status_code == 400
+
+
+async def test_only_channels_and_folders_can_be_left_out_on_their_own(
+    halcyon: Halcyon, client: AsyncClient, session: AsyncSession, runtime: Runtime
+) -> None:
+    connection_id = await connect(client, halcyon, "google")
+    await run_sync(session, runtime, halcyon, connection_id)
+    streams = {
+        s["key"]: s
+        for s in (
+            await client.get(
+                f"/v1/workspaces/{halcyon.slug}/connections/google", headers=halcyon.owner.headers
+            )
+        ).json()["streams"]
+    }
+    assert streams["Gmail"]["excludable"] is False
+    assert streams["Drive › Leadership"]["excludable"] is True
+    refused = await client.put(
+        f"/v1/workspaces/{halcyon.slug}/connections/google/exclusion",
+        json={"stream": "Gmail", "excluded": True},
+        headers=halcyon.owner.headers,
+    )
+    assert refused.status_code == 400

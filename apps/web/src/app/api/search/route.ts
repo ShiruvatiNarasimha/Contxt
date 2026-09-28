@@ -5,10 +5,10 @@ import { canOpen, describeAcl } from "@/lib/demo/access"
 import { fillMe } from "@/lib/demo/corpus"
 import { search } from "@/lib/demo/engine/retrieve"
 import { appConnector, type AppId } from "@/lib/demo/providers"
-import { connectedIds, peopleFor, readSession } from "@/lib/demo/session"
+import { peopleFor, readSession } from "@/lib/demo/session"
 
 export async function GET(request: Request) {
-  const { session, workspace, connections } = await readSession()
+  const { session, workspace, connected } = await readSession()
   if (!session || !workspace) {
     return Response.json(
       { type: "about:blank", title: "Unauthorized", status: 401 },
@@ -18,14 +18,14 @@ export async function GET(request: Request) {
   const url = new URL(request.url)
   const q = (url.searchParams.get("q") ?? "").slice(0, 200)
   const apps = url.searchParams.getAll("app") as AppId[]
-  const connected = new Set(connectedIds(connections))
+  const connectedSet = new Set(connected)
   const people = peopleFor(session)
   const started = performance.now()
 
   const { hits } = search(
     q,
     (doc) =>
-      connected.has(appConnector[doc.app]) &&
+      connectedSet.has(appConnector[doc.app]) &&
       canOpen("tom", doc.acl) &&
       (apps.length === 0 || apps.includes(doc.app)),
     24,

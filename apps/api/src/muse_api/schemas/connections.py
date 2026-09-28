@@ -16,12 +16,16 @@ class StreamOut(BaseModel):
     backfill_done: bool
     last_run_at: datetime | None
     last_error: str | None
+    # Can be left out on its own (PUT …/exclusion).
+    excludable: bool
 
 
 class ActivityOut(BaseModel):
     at: datetime
     actor: str
     action: str
+    # What it was done to, as people read it ("#general (Slack)").
+    target: str
     detail: str | None
 
 
@@ -51,6 +55,8 @@ class ConnectionList(BaseModel):
     # Tools this workspace can connect right now (sample content, or a configured
     # OAuth app on this deployment).
     available: list[str]
+    # People Luno knows from the connected tools' directories (not bots).
+    people: int
 
 
 class StreamPreview(BaseModel):

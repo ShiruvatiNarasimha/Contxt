@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from muse_api.connectors.base import ConnectorContext, StreamInfo
 from muse_api.connectors.registry import LIVE, connector_for, sample_providers
 from muse_api.models import (
+    AuditEvent,
     Chunk,
     Connection,
     ConnectionMode,
@@ -25,11 +26,12 @@ from muse_api.models import (
     Document,
     Exclusion,
     ExclusionKind,
+    Identity,
     SyncState,
     SyncStatus,
     User,
 )
-from muse_api.services import audit
+from muse_api.services import audit, exclusions
 from muse_api.services.workspaces import WorkspaceAccess
 
 PROVIDER_NAMES: dict[str, str] = {
@@ -66,6 +68,8 @@ class StreamView:
     backfill_done: bool
     last_run_at: datetime | None
     last_error: str | None
+    # Can be left out on its own (a channel, a folder).
+    excludable: bool = False
 
 
 @dataclass(frozen=True)
@@ -135,6 +139,7 @@ async def _views(session: AsyncSession, provider: str | None = None) -> list[Con
                 backfill_done=s.backfill_done,
                 last_run_at=s.last_run_at,
                 last_error=s.last_error,
+                excludable=s.exclusion_kind is not None,
             )
         )
     counts = {
@@ -173,9 +178,16 @@ async def _views(session: AsyncSession, provider: str | None = None) -> list[Con
     ]
 
 
-async def list_connections(session: AsyncSession) -> list[ConnectionView]:
+async def list_connections(session: AsyncSession) -> tuple[list[ConnectionView], int]:
+    """The workspace's connections, and how many people their directories know."""
     async with session.begin():
-        return await _views(session)
+        views = await _views(session)
+        people = (
+            await session.execute(
+                select(func.count()).select_from(Identity).where(Identity.is_bot.is_(False))
+            )
+        ).scalar_one()
+    return views, people
 
 
 async def get_connection(session: AsyncSession, provider: str) -> ConnectionView | None:
@@ -397,3 +409,93 @@ async def set_paused(
             detail="What was read stays; nothing new is read" if paused else None,
         )
     return connection_id
+
+
+async def set_stream_excluded(
+    session: AsyncSession,
+    access: WorkspaceAccess,
+    *,
+    user_id: uuid.UUID,
+    user_name: str,
+    provider: str,
+    stream: str,
+    excluded: bool,
+) -> uuid.UUID:
+    """Leave one stream (a channel, a folder) out, or read it again. Leaving it out
+    hides what was read from it at once; the next sync start deletes it for good."""
+    connection_id = await connection_id_for(session, provider)
+    async with session.begin():
+        state = await session.get(SyncState, (connection_id, stream))
+        if state is None or state.exclusion_kind is None or state.exclusion_target is None:
+            raise HTTPException(400, "That can’t be left out on its own.")
+        audit_target = (
+            "connection",
+            str(connection_id),
+            f"{state.label} ({provider_name(provider)})",
+        )
+        if excluded:
+            await exclusions.add(
+                session,
+                access,
+                user_id=user_id,
+                user_name=user_name,
+                provider=provider,
+                kind=state.exclusion_kind,
+                external_id=state.exclusion_target,
+                label=state.label,
+                audit_target=audit_target,
+            )
+            await session.execute(
+                update(Document)
+                .where(
+                    Document.connection_id == connection_id,
+                    Document.stream == stream,
+                    Document.deleted_at.is_(None),
+                )
+                .values(deleted_at=datetime.now(UTC))
+            )
+        else:
+            await exclusions.remove(
+                session,
+                access,
+                user_id=user_id,
+                user_name=user_name,
+                target=(provider, state.exclusion_kind, state.exclusion_target),
+                audit_target=audit_target,
+            )
+        state.status = SyncStatus.excluded if excluded else SyncStatus.pending
+    return connection_id
+
+
+@dataclass(frozen=True)
+class ActivityView:
+    at: datetime
+    actor: str
+    action: str
+    target: str
+    detail: str | None
+
+
+async def activity(
+    session: AsyncSession, connection_id: uuid.UUID, limit: int = 20
+) -> list[ActivityView]:
+    """The connection's audit trail, newest first."""
+    async with session.begin():
+        events = (
+            await session.execute(
+                audit.query(limit=limit).where(
+                    AuditEvent.target_type == "connection",
+                    AuditEvent.target_id == str(connection_id),
+                )
+            )
+        ).scalars()
+        return [
+            ActivityView(
+                at=e.created_at,
+                actor=e.actor_name,
+                action=e.action,
+                target=e.target_label,
+                detail=e.detail,
+            )
+            for e in events
+        ]

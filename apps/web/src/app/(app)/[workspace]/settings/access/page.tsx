@@ -18,8 +18,9 @@ export const metadata: Metadata = { title: "Access" }
 
 const PEOPLE: PersonId[] = ["sam", "marcus", "priya", "dana", "nadia", "tom"]
 
-export default async function AccessPage() {
-  const { session, workspace } = await readSession()
+export default async function AccessPage({ params }: PageProps<"/[workspace]/settings/access">) {
+  const { workspace: slug } = await params
+  const { session, workspace } = await readSession(slug)
   const people = peopleFor(session)
   const lens: Partial<Record<PersonId, Lens>> = {}
   for (const id of PEOPLE) {

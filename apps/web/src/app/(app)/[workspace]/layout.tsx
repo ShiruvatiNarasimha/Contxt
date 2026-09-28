@@ -5,11 +5,23 @@ import { redirect } from "next/navigation"
 import { AppSidebar } from "@/components/app/shell/app-sidebar"
 import { AppHeader } from "@/components/app/shell/app-header"
 import { CommandMenu } from "@/components/app/shell/command-menu"
-import { SessionProvider, type AppWorkspace } from "@/components/app/shell/session-context"
+import {
+  SessionProvider,
+  type AppConnection,
+  type AppWorkspace,
+} from "@/components/app/shell/session-context"
+import { SyncPoller } from "@/components/app/shell/sync-poller"
 import { AppToaster, ThemeSync } from "@/components/app/shell/theme-sync"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
-import { connectedIds, peopleFor, readConnections } from "@/lib/demo/session"
-import { getMe, getMembers, getWorkspace, type ApiWorkspace } from "@/lib/server/app"
+import { isConnectorId, type ConnectorId } from "@/lib/demo/providers"
+import { peopleFor } from "@/lib/demo/session"
+import {
+  getConnections,
+  getMe,
+  getMembers,
+  getWorkspace,
+  type ApiWorkspace,
+} from "@/lib/server/app"
 import { landingPath } from "@/lib/server/seal"
 
 export const metadata: Metadata = {
@@ -37,12 +49,14 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   // Not a member (or no such workspace): continue to one they do belong to.
   if (!workspace) redirect("/auth/continue")
 
-  const [members, connections, store] = await Promise.all([
+  const [members, tools, store] = await Promise.all([
     getMembers(slug),
-    readConnections(),
+    getConnections(slug),
     cookies(),
   ])
   const sidebarOpen = store.get("sidebar_state")?.value !== "false"
+  const connections: Partial<Record<ConnectorId, AppConnection>> = {}
+  for (const c of tools.connections) if (isConnectorId(c.provider)) connections[c.provider] = c
 
   return (
     <SessionProvider
@@ -58,11 +72,13 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
         memberCount: members.filter((m) => m.status === "active").length,
         people: peopleFor({ name: me.user.name, email: me.user.email }),
         connections,
-        connected: connectedIds(connections),
+        connected: Object.keys(connections) as ConnectorId[],
+        available: tools.available.filter(isConnectorId),
         base: `/${workspace.slug}`,
       }}
     >
       <ThemeSync />
+      <SyncPoller active={tools.connections.some((c) => c.syncing)} />
       <SidebarProvider defaultOpen={sidebarOpen}>
         <AppSidebar />
         <SidebarInset className="min-w-0">

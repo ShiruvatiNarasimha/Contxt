@@ -206,7 +206,8 @@ export interface paths {
     delete?: never
     options?: never
     head?: never
-    patch?: never
+    /** Update Workspace */
+    patch: operations["update_workspace_v1_workspaces__slug__patch"]
     trace?: never
   }
   "/v1/workspaces/{slug}/connections": {
@@ -437,6 +438,8 @@ export interface components {
       at: string
       /** Detail */
       detail: string | null
+      /** Target */
+      target: string
     }
     /**
      * AuthConfig
@@ -473,6 +476,8 @@ export interface components {
       available: string[]
       /** Connections */
       connections: components["schemas"]["ConnectionOut"][]
+      /** People */
+      people: number
     }
     /** ConnectionOut */
     ConnectionOut: {
@@ -716,6 +721,8 @@ export interface components {
       detail: string | null
       /** Documents */
       documents: number
+      /** Excludable */
+      excludable: boolean
       /** Key */
       key: string
       /** Label */
@@ -881,6 +888,18 @@ export interface components {
       timezone?: string | null
       /** Title */
       title: string | null
+    }
+    /** WorkspaceUpdate */
+    WorkspaceUpdate: {
+      /** Name */
+      name?: string | null
+      /**
+       * Onboarded
+       * @default false
+       */
+      onboarded: boolean
+      /** Size */
+      size?: string | null
     }
   }
   responses: never
@@ -1201,6 +1220,41 @@ export interface operations {
       cookie?: never
     }
     requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["WorkspaceOut"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  update_workspace_v1_workspaces__slug__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WorkspaceUpdate"]
+      }
+    }
     responses: {
       /** @description Successful Response */
       200: {

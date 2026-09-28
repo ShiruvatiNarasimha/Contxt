@@ -26,7 +26,7 @@ from muse_api.models import (
     Workspace,
 )
 from muse_api.schemas.workspaces import WorkspaceCreate
-from muse_api.services import sample
+from muse_api.services import audit, sample
 
 log = structlog.get_logger(__name__)
 
@@ -234,3 +234,46 @@ async def get_user(session: AsyncSession, user_id: uuid.UUID) -> User:
     async with session.begin():
         user: User = (await session.execute(select(User).where(User.id == user_id))).scalar_one()
     return user
+
+
+async def update_workspace(
+    session: AsyncSession,
+    access: WorkspaceAccess,
+    *,
+    user_id: uuid.UUID,
+    user_name: str,
+    name: str | None = None,
+    size: str | None = None,
+    onboarded: bool = False,
+) -> WorkspaceAccess:
+    """Rename the workspace, change its size, or mark setup finished. The address
+    (slug) never changes: links people shared keep working."""
+    values: dict[str, object] = {}
+    if name is not None and name != access.workspace.name:
+        values["name"] = name
+    if size is not None:
+        values["size"] = size
+    if onboarded and access.workspace.onboarded_at is None:
+        values["onboarded_at"] = datetime.now(UTC)
+    if not values:
+        return access
+    async with session.begin():
+        workspace = (
+            await session.execute(
+                update(Workspace)
+                .where(Workspace.id == access.workspace.id)
+                .values(**values)
+                .returning(Workspace)
+            )
+        ).scalar_one()
+        if "name" in values:
+            audit.add(
+                session,
+                workspace_id=workspace.id,
+                actor=audit.Actor.user(user_id, user_name),
+                action="renamed",
+                category="admin",
+                target=("workspace", str(workspace.id), workspace.name),
+                detail=f"Was {access.workspace.name}",
+            )
+    return WorkspaceAccess(workspace=workspace, role=access.role, title=access.title)

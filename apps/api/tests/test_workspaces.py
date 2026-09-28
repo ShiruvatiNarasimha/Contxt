@@ -101,3 +101,40 @@ async def test_create_workspace_validates_input(client: AsyncClient) -> None:
     for body in bad:
         response = await client.post("/v1/workspaces", json=body, headers=tom.headers)
         assert response.status_code == 422, body
+
+
+async def test_admins_rename_a_workspace_and_finish_setup_without_moving_it(
+    client: AsyncClient,
+) -> None:
+    owner = await sign_in(client, "tom@halcyon.io", "Tom Becker")
+    await create_workspace(client, owner, "Halcyon")
+    renamed = await client.patch(
+        "/v1/workspaces/halcyon",
+        json={"name": "Halcyon Pay", "onboarded": True},
+        headers=owner.headers,
+    )
+    assert renamed.status_code == 200, renamed.text
+    body = renamed.json()
+    assert (body["name"], body["slug"]) == ("Halcyon Pay", "halcyon")
+    finished = body["onboarded_at"]
+    assert finished is not None
+
+    # Finishing again keeps the first time.
+    again = await client.patch(
+        "/v1/workspaces/halcyon", json={"onboarded": True}, headers=owner.headers
+    )
+    assert again.json()["onboarded_at"] == finished
+
+    await client.post(
+        "/v1/workspaces/halcyon/invitations",
+        json={"emails": ["sam@halcyon.io"]},
+        headers=owner.headers,
+    )
+    sam = await sign_in(client, "sam@halcyon.io")
+    await client.get("/v1/me", headers=sam.headers)
+    refused = await client.patch(
+        "/v1/workspaces/halcyon", json={"name": "Sam’s"}, headers=sam.headers
+    )
+    assert refused.status_code == 403
+    bad = await client.patch("/v1/workspaces/halcyon", json={"slug": "x"}, headers=owner.headers)
+    assert bad.status_code == 422

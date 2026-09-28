@@ -102,3 +102,17 @@ export const getConnection = cache(
     return data
   },
 )
+
+export type ApiExclusion = Schemas["ExclusionOut"]
+
+/** What the workspace never reads (channels, folders…), oldest first. */
+export const getExclusions = cache(async (slug: string): Promise<ApiExclusion[]> => {
+  const next = `/${slug}/settings/privacy`
+  const { api } = await requireApi(next)
+  const { data, response } = await api.GET("/v1/workspaces/{slug}/exclusions", {
+    params: { path: { slug } },
+  })
+  if (response.status === 401) sessionEnded(next)
+  if (!data) throw new Error(`GET /v1/workspaces/{slug}/exclusions failed with ${response.status}`)
+  return data.exclusions
+})

@@ -8,7 +8,6 @@ import {
   MessageSquareIcon,
   MoonIcon,
   PlusIcon,
-  RotateCcwIcon,
   SlidersHorizontalIcon,
   SunIcon,
   UserPlusIcon,
@@ -17,16 +16,6 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,13 +40,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { useLiveActions } from "@/lib/demo/actions-client"
-import { syncProgress, useNow } from "@/lib/demo/hooks"
 import { conflicts } from "@/lib/demo/knowledge"
 import { signOut } from "@/lib/auth/actions"
-import { connectorById } from "@/lib/demo/providers"
-import { resetDemo } from "@/lib/demo/server-actions"
 import { avatarFor } from "@/lib/people"
-import { resetStore, setState, useStore } from "@/lib/demo/store"
+import { setState, useStore } from "@/lib/demo/store"
 import { cn } from "@/lib/utils"
 
 import { Avatar, LunoMark } from "../common/person"
@@ -281,28 +267,33 @@ function WorkspaceSwitcher() {
 
 function SyncStatus() {
   const { connections, base } = useAppSession()
-  const now = useNow()
-  const syncing = Object.entries(connections)
-    .map(([id, c]) => ({ id: id as keyof typeof connectorById, p: syncProgress(c?.at ?? 0, now) }))
-    .filter((x) => connectorById[x.id] && x.p < 1 && now > 0)
-  const count = Object.keys(connections).length
+  const list = Object.values(connections).filter((c) => c !== undefined)
+  const failing = list.find((c) => c.status === "error")
+  const syncing = list.find((c) => c.syncing)
 
   return (
     <Link
-      href={`${base}/connections`}
+      href={failing ? `${base}/connections/${failing.provider}` : `${base}/connections`}
       className="flex items-center gap-2 rounded-md px-2 py-1.5 font-mono text-[11px] text-ink-3 transition-colors group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-ink"
     >
-      {syncing.length ? (
+      {failing ? (
+        <>
+          <span className="size-1.5 shrink-0 rounded-full bg-signal" />
+          <span className="truncate">{failing.name} needs attention</span>
+        </>
+      ) : syncing ? (
         <>
           <span className="live-dot size-1.5 shrink-0 rounded-full bg-signal text-signal" />
           <span className="truncate">
-            Reading {connectorById[syncing[0].id].name} · {Math.round(syncing[0].p * 100)}%
+            Reading {syncing.name} · {Math.round(syncing.progress * 100)}%
           </span>
         </>
-      ) : count ? (
+      ) : list.length ? (
         <>
           <span className="size-1.5 shrink-0 rounded-full bg-ok" />
-          <span className="truncate">Up to date · {count} tools</span>
+          <span className="truncate">
+            Up to date · {list.length} {list.length === 1 ? "tool" : "tools"}
+          </span>
         </>
       ) : (
         <>
@@ -322,7 +313,6 @@ function UserMenu() {
   const theme = useStore((s) => s.theme)
   const router = useRouter()
   const [shortcuts, setShortcuts] = useState(false)
-  const [confirmReset, setConfirmReset] = useState(false)
 
   return (
     <>
@@ -376,12 +366,6 @@ function UserMenu() {
                 Keyboard shortcuts
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {workspace.sampleData ? (
-                <DropdownMenuItem className="text-[13px]" onSelect={() => setConfirmReset(true)}>
-                  <RotateCcwIcon className="size-4" />
-                  Reset the demo
-                </DropdownMenuItem>
-              ) : null}
               <form action={signOut}>
                 <DropdownMenuItem asChild className="w-full text-[13px]">
                   <button type="submit">
@@ -396,29 +380,6 @@ function UserMenu() {
       </SidebarMenu>
 
       <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
-
-      <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Start the demo over?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This signs you out and forgets the workspace, its connections, your conversations and
-              every approval you made, so the next person sees it fresh.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                resetStore()
-                void resetDemo()
-              }}
-            >
-              Reset
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   )
 }

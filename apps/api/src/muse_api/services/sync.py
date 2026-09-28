@@ -10,17 +10,17 @@ import json
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import structlog
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import CursorResult, Result, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from muse_api.connectors.base import ConnectorContext, CredentialsRevoked, RateLimited
 from muse_api.connectors.registry import NotAvailable, connector_for
 from muse_api.ingestion.embeddings import EmbeddingRateLimited
-from muse_api.ingestion.pipeline import IngestStats, delete_documents, ingest_page
+from muse_api.ingestion.pipeline import IngestStats, ingest_page
 from muse_api.models import (
     Chunk,
     Connection,
@@ -125,7 +125,7 @@ async def start(
             ).scalars()
         }
         runnable: list[str] = []
-        newly_excluded: list[str] = []
+        excluded_streams: list[str] = []
         for info in streams:
             is_excluded = info.exclusion is not None and info.exclusion in excluded
             stmt = insert(SyncState).values(
@@ -135,6 +135,8 @@ async def start(
                 label=info.label,
                 detail=info.detail,
                 status=SyncStatus.excluded if is_excluded else SyncStatus.pending,
+                exclusion_kind=info.exclusion[0] if info.exclusion else None,
+                exclusion_target=info.exclusion[1] if info.exclusion else None,
             )
             await session.execute(
                 stmt.on_conflict_do_update(
@@ -142,39 +144,45 @@ async def start(
                     set_={
                         "label": stmt.excluded.label,
                         "detail": stmt.excluded.detail,
+                        "exclusion_kind": stmt.excluded.exclusion_kind,
+                        "exclusion_target": stmt.excluded.exclusion_target,
                         # An exclusion added or lifted since the last run takes effect now.
                         "status": SyncStatus.excluded if is_excluded else SyncStatus.pending,
                     },
                 )
             )
             if is_excluded:
-                newly_excluded.append(info.key)
+                excluded_streams.append(info.key)
             else:
                 runnable.append(info.key)
-        if newly_excluded:
+        if excluded_streams:
             # Excluded means never readable: drop anything read before the exclusion.
-            gone = list(
-                (
-                    await session.execute(
-                        select(Document.external_id).where(
-                            Document.connection_id == connection_id,
-                            Document.stream.in_(newly_excluded),
-                            Document.deleted_at.is_(None),
-                        )
-                    )
-                ).scalars()
+            # The API hides it at once (deleted_at); its passages go for good here.
+            in_excluded = select(Document.id).where(
+                Document.connection_id == connection_id,
+                Document.stream.in_(excluded_streams),
             )
-            if gone:
-                await delete_documents(session, provider=connection.provider, external_ids=gone)
+            hidden = _rowcount(
                 await session.execute(
-                    update(SyncState)
-                    .where(
-                        SyncState.connection_id == connection_id,
-                        SyncState.stream.in_(newly_excluded),
-                    )
-                    .values(documents=0, cursor=None, backfill_done=False)
+                    update(Document)
+                    .where(Document.id.in_(in_excluded), Document.deleted_at.is_(None))
+                    .values(deleted_at=_now())
                 )
-                log.info("sync.excluded_removed", documents=len(gone))
+            )
+            removed = _rowcount(
+                await session.execute(delete(Chunk).where(Chunk.document_id.in_(in_excluded)))
+            )
+            await session.execute(
+                update(SyncState)
+                .where(
+                    SyncState.connection_id == connection_id,
+                    SyncState.stream.in_(excluded_streams),
+                    SyncState.documents != 0,
+                )
+                .values(documents=0, cursor=None, backfill_done=False)
+            )
+            if hidden or removed:
+                log.info("sync.excluded_removed", documents=hidden, passages=removed)
         await session.execute(
             update(Connection)
             .where(Connection.id == connection_id)
@@ -185,6 +193,10 @@ async def start(
             )
         )
     return runnable
+
+
+def _rowcount(result: Result[Any]) -> int:
+    return cast("CursorResult[Any]", result).rowcount
 
 
 async def _fail(session: AsyncSession, connection_id: uuid.UUID, message: str) -> None:

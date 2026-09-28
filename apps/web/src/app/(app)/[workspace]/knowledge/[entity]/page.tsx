@@ -4,7 +4,7 @@ import { notFound } from "next/navigation"
 import { EntityView } from "@/components/app/knowledge/entity-view"
 import { docMetaFor } from "@/lib/demo/doc-meta"
 import { entityById } from "@/lib/demo/knowledge"
-import { connectedIds, peopleFor, readSession } from "@/lib/demo/session"
+import { peopleFor, readSession } from "@/lib/demo/session"
 import { makeVisible, visibleEntity } from "@/lib/demo/visible"
 
 export async function generateMetadata({
@@ -15,11 +15,11 @@ export async function generateMetadata({
 }
 
 export default async function EntityPage({ params }: PageProps<"/[workspace]/knowledge/[entity]">) {
-  const { entity: id } = await params
+  const { workspace: slug, entity: id } = await params
   const entity = entityById[id]
   if (!entity) notFound()
-  const { session, connections } = await readSession()
-  const visible = makeVisible(connectedIds(connections))
+  const { session, connected } = await readSession(slug)
+  const visible = makeVisible(connected)
   const docs = docMetaFor("tom", peopleFor(session).tom.name)
   const visibleDocs = Object.fromEntries(Object.entries(docs).filter(([docId]) => visible(docId)))
   return <EntityView entity={visibleEntity(entity, visible)} docs={visibleDocs} />

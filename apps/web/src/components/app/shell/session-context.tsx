@@ -2,9 +2,9 @@
 
 import { createContext, useContext, type ReactNode } from "react"
 
+import type { Schemas } from "@/lib/api/types"
 import type { Member, PersonId } from "@/lib/demo/people"
 import type { ConnectorId } from "@/lib/demo/providers"
-import type { Connections } from "@/lib/demo/session-shared"
 
 export type AppUser = { id: string; name: string; email: string; avatarUrl: string | null }
 
@@ -23,6 +23,9 @@ export type AppWorkspace = {
   title: string | null
 }
 
+/** A connected tool as the API reports it: status, sync progress, streams. */
+export type AppConnection = Schemas["ConnectionOut"]
+
 export type AppSession = {
   user: AppUser
   workspace: AppWorkspace
@@ -31,8 +34,11 @@ export type AppSession = {
   memberCount: number
   /** The sample directory (Halcyon) for screens still on prototype data. */
   people: Record<PersonId, Member>
-  connections: Connections
+  /** Connected tools by id, with live sync state from the API. */
+  connections: Partial<Record<ConnectorId, AppConnection>>
   connected: ConnectorId[]
+  /** Tools this workspace can connect now (sample content, or set up on this deployment). */
+  available: ConnectorId[]
   base: string
 }
 

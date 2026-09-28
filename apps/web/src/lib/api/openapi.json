@@ -26,12 +26,17 @@
               }
             ],
             "title": "Detail"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
           }
         },
         "required": [
           "at",
           "actor",
           "action",
+          "target",
           "detail"
         ],
         "title": "ActivityOut",
@@ -142,11 +147,16 @@
             },
             "title": "Connections",
             "type": "array"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
           }
         },
         "required": [
           "connections",
-          "available"
+          "available",
+          "people"
         ],
         "title": "ConnectionList",
         "type": "object"
@@ -797,6 +807,10 @@
             "title": "Documents",
             "type": "integer"
           },
+          "excludable": {
+            "title": "Excludable",
+            "type": "boolean"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -848,7 +862,8 @@
           "documents",
           "backfill_done",
           "last_run_at",
-          "last_error"
+          "last_error",
+          "excludable"
         ],
         "title": "StreamOut",
         "type": "object"
@@ -1319,6 +1334,43 @@
         ],
         "title": "WorkspaceOut",
         "type": "object"
+      },
+      "WorkspaceUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "onboarded": {
+            "default": false,
+            "title": "Onboarded",
+            "type": "boolean"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          }
+        },
+        "title": "WorkspaceUpdate",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -1756,6 +1808,64 @@
           }
         ],
         "summary": "Get Workspace",
+        "tags": [
+          "workspaces"
+        ]
+      },
+      "patch": {
+        "operationId": "update_workspace_v1_workspaces__slug__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 48,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Workspace",
         "tags": [
           "workspaces"
         ]

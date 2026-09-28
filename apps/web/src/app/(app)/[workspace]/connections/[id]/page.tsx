@@ -2,20 +2,21 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { ConnectionDetail } from "@/components/app/connections/connection-detail"
-import { connectorById, type ConnectorId } from "@/lib/demo/providers"
+import { connectorById, isConnectorId } from "@/lib/demo/providers"
+import { getConnection } from "@/lib/server/app"
 
 export async function generateMetadata({
   params,
 }: PageProps<"/[workspace]/connections/[id]">): Promise<Metadata> {
   const { id } = await params
-  return { title: connectorById[id as ConnectorId]?.name ?? "Connection" }
+  return { title: isConnectorId(id) ? connectorById[id].name : "Connection" }
 }
 
 export default async function ConnectionPage({
   params,
 }: PageProps<"/[workspace]/connections/[id]">) {
-  const { id } = await params
-  const connector = connectorById[id as ConnectorId]
-  if (!connector) notFound()
-  return <ConnectionDetail connector={connector} />
+  const { workspace, id } = await params
+  if (!isConnectorId(id)) notFound()
+  const connection = await getConnection(workspace, id)
+  return <ConnectionDetail connector={connectorById[id]} connection={connection} />
 }

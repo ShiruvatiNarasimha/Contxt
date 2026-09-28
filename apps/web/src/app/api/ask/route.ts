@@ -8,7 +8,7 @@ import { buildPlan } from "@/lib/demo/engine/plan"
 import { encodeEvent } from "@/lib/demo/engine/sse"
 import { timeline } from "@/lib/demo/engine/stream"
 import { previewPersonas, type PersonId } from "@/lib/demo/people"
-import { connectedIds, peopleFor, readSession } from "@/lib/demo/session"
+import { peopleFor, readSession } from "@/lib/demo/session"
 
 const Ask = z.object({
   question: z.string().trim().min(1).max(500),
@@ -50,7 +50,7 @@ function sleep(ms: number, signal: AbortSignal) {
 }
 
 export async function POST(request: Request) {
-  const { session, workspace, connections } = await readSession()
+  const { session, workspace, connected } = await readSession()
   if (!session || !workspace) return problem(401, "Sign in to ask Luno.")
 
   const parsed = Ask.safeParse(await request.json().catch(() => null))
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     asker,
     viewer: "tom",
     audience: body.audience,
-    connected: connectedIds(connections),
+    connected,
     people,
     workspaceName: workspace.name,
     sessionVerified: (body.verified ?? []).map((v) => ({ ...v, owner: v.owner as PersonId })),

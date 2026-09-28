@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status
 
-from muse_api.auth.deps import CurrentUser, CurrentWorkspace
+from muse_api.auth.deps import CurrentUser, CurrentWorkspace, WorkspaceAdmin
 from muse_api.deps import SessionDep
 from muse_api.schemas.auth import ProfileUpdate, UserOut
 from muse_api.schemas.workspaces import (
@@ -9,6 +9,7 @@ from muse_api.schemas.workspaces import (
     MeOut,
     WorkspaceCreate,
     WorkspaceOut,
+    WorkspaceUpdate,
 )
 from muse_api.services import auth as auth_service
 from muse_api.services import members as member_service
@@ -69,6 +70,22 @@ async def create_workspace(
 @router.get("/v1/workspaces/{slug}")
 async def get_workspace(access: CurrentWorkspace) -> WorkspaceOut:
     return workspace_out(access)
+
+
+@router.patch("/v1/workspaces/{slug}")
+async def update_workspace(
+    data: WorkspaceUpdate, access: WorkspaceAdmin, auth: CurrentUser, session: SessionDep
+) -> WorkspaceOut:
+    updated = await workspace_service.update_workspace(
+        session,
+        access,
+        user_id=auth.user_id,
+        user_name=auth.name,
+        name=data.name,
+        size=data.size,
+        onboarded=data.onboarded,
+    )
+    return workspace_out(updated)
 
 
 @router.get("/v1/workspaces/{slug}/members")

@@ -101,6 +101,14 @@ class SyncStatus(StrEnum):
     excluded = "excluded"
 
 
+class ExclusionKind(StrEnum):
+    channel = "channel"
+    folder = "folder"
+    label = "label"
+    person = "person"
+    domain = "domain"
+
+
 class SyncState(TimestampMixin, Base):
     """Where one stream of a connection is: its cursor, whether the backfill is done.
 
@@ -132,14 +140,11 @@ class SyncState(TimestampMixin, Base):
     documents: Mapped[int] = mapped_column(server_default=text("0"))
     last_run_at: Mapped[datetime | None]
     last_error: Mapped[str | None] = mapped_column(String(500))
-
-
-class ExclusionKind(StrEnum):
-    channel = "channel"
-    folder = "folder"
-    label = "label"
-    person = "person"
-    domain = "domain"
+    # What excluding this stream on its own means (a channel, a folder), if it can be.
+    exclusion_kind: Mapped[ExclusionKind | None] = mapped_column(
+        pg_enum(ExclusionKind, "exclusion_kind")
+    )
+    exclusion_target: Mapped[str | None] = mapped_column(String(300))
 
 
 class Exclusion(TimestampMixin, Base):

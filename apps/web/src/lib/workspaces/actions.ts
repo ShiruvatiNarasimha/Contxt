@@ -14,6 +14,16 @@ async function authedApi() {
   return apiClient({ token: session.token })
 }
 
+const Exclusion = z.object({
+  provider: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .max(40),
+  kind: z.enum(["channel", "folder", "label", "person", "domain"]),
+  external_id: z.string().trim().min(1).max(300),
+  label: z.string().trim().max(200).optional(),
+})
+
 const CreateWorkspace = z.object({
   name: z.string().trim().min(2).max(60),
   region: z.enum(["us", "eu"]),
@@ -22,6 +32,8 @@ const CreateWorkspace = z.object({
   uses: z.array(z.string().max(60)).max(8),
   sampleData: z.boolean(),
   profileName: z.string().trim().min(1).max(80).optional(),
+  /** Never read these, from the first sync on. Left out: the API’s defaults. */
+  exclusions: z.array(Exclusion).max(50).optional(),
 })
 
 export async function createWorkspace(
@@ -29,13 +41,18 @@ export async function createWorkspace(
 ): Promise<{ next: string; slug: string } | { error: string }> {
   const parsed = CreateWorkspace.safeParse(input)
   if (!parsed.success) return { error: "Give your workspace a name." }
-  const { profileName, sampleData, ...workspace } = parsed.data
+  const { profileName, sampleData, exclusions, ...workspace } = parsed.data
   const api = await authedApi()
   if (profileName) {
     await api.PATCH("/v1/me", { body: { name: profileName } })
   }
   const { data, error, response } = await api.POST("/v1/workspaces", {
-    body: { ...workspace, title: workspace.title || null, sample_data: sampleData },
+    body: {
+      ...workspace,
+      title: workspace.title || null,
+      sample_data: sampleData,
+      exclusions: exclusions ?? null,
+    },
   })
   if (response.status === 401) redirect("/auth/signout?next=/onboarding")
   if (!data) return { error: problemDetail(error, "Couldn’t create the workspace. Try again.") }
@@ -103,4 +120,22 @@ export async function changeRole(input: {
   })
   if (!data) return { error: problemDetail(error, "Couldn’t change the role.") }
   return { ok: true as const, role: data.role }
+}
+
+/** Setup is done: remember it, and go to the workspace (optionally asking a question). */
+export async function finishOnboarding(input: {
+  slug: string
+  question?: string
+}): Promise<{ next: string } | { error: string }> {
+  const slug = Slug.parse(input.slug)
+  const question = z.string().trim().max(500).optional().parse(input.question)
+  const api = await authedApi()
+  const { error, response } = await api.PATCH("/v1/workspaces/{slug}", {
+    params: { path: { slug } },
+    body: { onboarded: true },
+  })
+  if (response.status === 401) redirect("/auth/signout?next=/onboarding")
+  if (!response.ok) return { error: problemDetail(error, "Couldn’t finish setup. Try again.") }
+  const next = landingPath(slug)
+  return { next: question ? `${next}?q=${encodeURIComponent(question)}` : next }
 }

@@ -781,6 +781,10 @@ export const connectorById = Object.fromEntries(connectors.map((c) => [c.id, c])
 >
 
 /** Tools Halcyon actually uses: connecting these brings their data in. */
+export function isConnectorId(id: string): id is ConnectorId {
+  return Object.hasOwn(connectorById, id)
+}
+
 export const halcyonTools: ConnectorId[] = [
   "slack",
   "google",

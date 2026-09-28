@@ -1,8 +1,9 @@
 "use client"
 
-// First run: about you → workspace → connect tools → privacy → invite → Luno reads.
-// Each step is small and skippable where a real product would let you skip it; the
-// workspace is created only at the end, so backing out leaves nothing half-made.
+// First run: about you → workspace → privacy → connect tools → invite → Luno reads.
+// Nothing exists until the privacy step: leaving it creates the workspace with its
+// exclusions, so they apply before any tool is read. From there every step is real —
+// tools connect and sync, invitations are sent, and the last step shows the sync.
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, LockIcon, PlusIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -11,30 +12,33 @@ import { toast } from "sonner"
 
 import { ConnectDialog } from "@/components/app/connections/connect-dialog"
 import { LogoTile } from "@/components/app/common/logos"
-import { Avatar } from "@/components/app/common/person"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
-import { directory, firstName, type PersonId } from "@/lib/demo/people"
-import { connectorById, halcyonTools, type Connector, type ConnectorId } from "@/lib/demo/providers"
 import { signOut } from "@/lib/auth/actions"
-import { setConnections } from "@/lib/demo/server-actions"
-import { slugify } from "@/lib/demo/session-shared"
-import { setState } from "@/lib/demo/store"
+import { connectTools } from "@/lib/connections/actions"
+import { stateOf, type ConnectionState } from "@/lib/connections/status"
+import { usePolledConnections } from "@/lib/connections/use-polled-connections"
+import { firstName } from "@/lib/demo/people"
+import { connectorById, halcyonTools, type Connector, type ConnectorId } from "@/lib/demo/providers"
 import { cn } from "@/lib/utils"
-import { createWorkspace } from "@/lib/workspaces/actions"
+import { createWorkspace, finishOnboarding, inviteMembers } from "@/lib/workspaces/actions"
+import { parseExclusion, type Exclusion } from "@/lib/workspaces/exclusions"
+import { slugify } from "@/lib/workspaces/slug"
 
 import { Reading } from "./reading"
 
 const STEPS = [
   { key: "you", title: "About you" },
   { key: "workspace", title: "Your workspace" },
-  { key: "connect", title: "Connect tools" },
   { key: "privacy", title: "Privacy" },
+  { key: "connect", title: "Connect tools" },
   { key: "invite", title: "Invite your team" },
   { key: "reading", title: "Luno reads" },
 ] as const
 
 type StepKey = (typeof STEPS)[number]["key"]
+
+/** Steps that shape the workspace itself; they close once it exists. */
+const BEFORE_CREATE: StepKey[] = ["you", "workspace", "privacy"]
 
 const USES = [
   "Find answers across tools",
@@ -56,8 +60,6 @@ const PUBLIC_DOMAINS = [
   "proton.me",
 ]
 
-const SUGGESTED_INVITES: PersonId[] = ["sofia", "priya", "marcus", "dana", "ravi", "nadia"]
-
 const EXTRA_TOOLS: ConnectorId[] = [
   "jira",
   "outlook",
@@ -65,6 +67,34 @@ const EXTRA_TOOLS: ConnectorId[] = [
   "confluence",
   "salesforce",
   "zoom",
+]
+
+/** The sample company’s sensitive places, offered as switches (on = never read). */
+const SAMPLE_EXCLUSIONS: (Exclusion & { detail: string; on: boolean })[] = [
+  {
+    provider: "slack",
+    kind: "channel",
+    external_id: "#people-ops",
+    label: "#people-ops",
+    detail: "Slack · private channel",
+    on: true,
+  },
+  {
+    provider: "google",
+    kind: "folder",
+    external_id: "Drive › Legal",
+    label: "Drive › Legal",
+    detail: "Google Drive · shared drive",
+    on: true,
+  },
+  {
+    provider: "slack",
+    kind: "channel",
+    external_id: "#leadership",
+    label: "#leadership",
+    detail: "Slack · private channel",
+    on: false,
+  },
 ]
 
 function companyFrom(email: string) {
@@ -80,53 +110,70 @@ function startsWithSample(email: string) {
   return !domain || PUBLIC_DOMAINS.includes(domain) || domain === "halcyon.io"
 }
 
+export type ResumeWorkspace = { slug: string; name: string; sampleData: boolean }
+
 export function OnboardingFlow({
   user,
-  initialConnected,
+  resume,
 }: {
   user: { name: string; email: string }
-  initialConnected: ConnectorId[]
+  /** A workspace created earlier in this setup that isn’t finished yet. */
+  resume: ResumeWorkspace | null
 }) {
   const router = useRouter()
-  const [step, setStep] = useState<StepKey>("you")
+  const [step, setStep] = useState<StepKey>(resume ? "connect" : "you")
   const [name, setName] = useState(user.name)
   const [role, setRole] = useState(user.email.toLowerCase() === "tom@halcyon.io" ? "COO" : "")
   const [uses, setUses] = useState<string[]>([
     "Find answers across tools",
     "Prep for customer calls",
   ])
-  const [company, setCompany] = useState(() => companyFrom(user.email))
+  const [company, setCompany] = useState(() => resume?.name ?? companyFrom(user.email))
   const [size, setSize] = useState("101–500")
   const [region, setRegion] = useState<"us" | "eu">("us")
-  const [sampleData, setSampleData] = useState(() => startsWithSample(user.email))
-  const [connected, setConnected] = useState<ConnectorId[]>(initialConnected)
+  const [sampleData, setSampleData] = useState(() =>
+    resume ? resume.sampleData : startsWithSample(user.email),
+  )
+  const [slug, setSlug] = useState<string | null>(resume?.slug ?? null)
   const [connecting, setConnecting] = useState<Connector | null>(null)
-  const [exclusions, setExclusions] = useState({ peopleOps: true, legal: true, random: false })
-  const [extraExclusions, setExtraExclusions] = useState<string[]>([])
+  const [switches, setSwitches] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(SAMPLE_EXCLUSIONS.map((x) => [x.external_id, x.on])),
+  )
+  const [extraExclusions, setExtraExclusions] = useState<Exclusion[]>([])
   const [exclusionDraft, setExclusionDraft] = useState("")
-  const [invites, setInvites] = useState<PersonId[]>(["priya", "marcus", "dana", "sofia"])
+  const [exclusionError, setExclusionError] = useState<string | null>(null)
   const [inviteEmails, setInviteEmails] = useState<string[]>([])
   const [inviteDraft, setInviteDraft] = useState("")
   const [pending, startTransition] = useTransition()
+  const { list, refresh } = usePolledConnections(slug)
+
+  const connections = list?.connections ?? []
+  const connectionOf = (id: ConnectorId) => connections.find((c) => c.provider === id)
+  const stateFor = (id: ConnectorId): ConnectionState | null => {
+    const c = connectionOf(id)
+    return c ? stateOf(c) : null
+  }
+  const available = new Set(list?.available ?? [])
+  const recommended = halcyonTools.filter((id) => available.has(id))
+  const missing = recommended.filter((id) => !connectionOf(id))
 
   const index = STEPS.findIndex((s) => s.key === step)
   const go = (key: StepKey) => setStep(key)
   const next = () => setStep(STEPS[Math.min(STEPS.length - 1, index + 1)].key)
   const back = () => setStep(STEPS[Math.max(0, index - 1)].key)
+  const locked = (key: StepKey) => slug !== null && BEFORE_CREATE.includes(key)
 
-  const connectAll = () => {
-    const missing = halcyonTools.filter((id) => !connected.includes(id))
-    if (!missing.length) return
-    startTransition(async () => {
-      const result = await setConnections({ connect: missing })
-      setConnected(result.connected)
-      toast.success(`Connected ${missing.length} tools`, {
-        description: "Luno is reading them now, newest first.",
-      })
-    })
-  }
+  const exclusions = (): Exclusion[] =>
+    sampleData
+      ? [
+          ...SAMPLE_EXCLUSIONS.filter((x) => switches[x.external_id]).map(
+            ({ provider, kind, external_id, label }) => ({ provider, kind, external_id, label }),
+          ),
+          ...extraExclusions,
+        ]
+      : []
 
-  const finish = (firstQuestion?: string) => {
+  const create = () =>
     startTransition(async () => {
       const result = await createWorkspace({
         name: company,
@@ -136,47 +183,66 @@ export function OnboardingFlow({
         uses,
         sampleData,
         profileName: name.trim() !== user.name ? name.trim() : undefined,
+        exclusions: exclusions(),
       })
       if ("error" in result) {
         toast.error(result.error)
         return
       }
-      // Carry onboarding choices into the app’s own state.
-      setState((s) => ({
-        ...s,
-        startedAt: s.startedAt || Date.now(),
-        invites: [
-          ...invites.map((id) => ({
-            email: directory[id].email,
-            role: "member" as const,
-            at: "2026-09-24T09:12",
-          })),
-          ...inviteEmails.map((email) => ({
-            email,
-            role: "member" as const,
-            at: "2026-09-24T09:12",
-          })),
-        ],
-        exclusions: [
-          ...(exclusions.random
-            ? [{ id: "x-random", kind: "Slack channel", label: "#random", at: "2026-09-24T09:12" }]
-            : []),
-          ...extraExclusions.map((label, i) => ({
-            id: `x-extra-${i}`,
-            kind: "Custom",
-            label,
-            at: "2026-09-24T09:12",
-          })),
-        ],
-        removedExclusions: [
-          ...(exclusions.peopleOps ? [] : ["x-people-ops"]),
-          ...(exclusions.legal ? [] : ["x-legal"]),
-        ],
-      }))
-      // The workspace opens on Ask; a question picked on the reading screen is asked there.
-      router.push(
-        firstQuestion ? `${result.next}?q=${encodeURIComponent(firstQuestion)}` : result.next,
+      setSlug(result.slug)
+      // A reload resumes here instead of starting over.
+      window.history.replaceState(null, "", `/onboarding?workspace=${result.slug}`)
+      setStep("connect")
+    })
+
+  const connectAll = () => {
+    if (!slug || !missing.length) return
+    startTransition(async () => {
+      const result = await connectTools({ slug, providers: missing })
+      if (result.connected.length) {
+        toast.success(`Connected ${result.connected.length} tools`, {
+          description: "Luno is reading them now, newest first.",
+        })
+      }
+      if (result.failed.length) toast.error(result.failed[0].error)
+      refresh()
+    })
+  }
+
+  const invite = () => {
+    if (!slug) return
+    if (!inviteEmails.length) {
+      next()
+      return
+    }
+    startTransition(async () => {
+      const result = await inviteMembers({ slug, emails: inviteEmails, role: "member" })
+      if ("error" in result) {
+        toast.error(result.error)
+        return
+      }
+      const sent = result.invited.length
+      toast.success(
+        sent ? `Invited ${sent} ${sent === 1 ? "person" : "people"}` : "Invitations up to date",
+        {
+          description: result.emailsSent
+            ? "They’ll get an email with a link to join."
+            : "They join when they sign in with that address.",
+        },
       )
+      next()
+    })
+  }
+
+  const finish = (firstQuestion?: string) => {
+    if (!slug) return
+    startTransition(async () => {
+      const result = await finishOnboarding({ slug, question: firstQuestion })
+      if ("error" in result) {
+        toast.error(result.error)
+        return
+      }
+      router.push(result.next)
     })
   }
 
@@ -214,7 +280,7 @@ export function OnboardingFlow({
                 <li key={s.key}>
                   <button
                     type="button"
-                    disabled={i > index || step === "reading"}
+                    disabled={i > index || step === "reading" || locked(s.key)}
                     onClick={() => go(s.key)}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors",
@@ -417,121 +483,89 @@ export function OnboardingFlow({
               </Field>
               <Nav onBack={back} onNext={next} nextDisabled={company.trim().length < 2} />
             </Step>
-          ) : step === "connect" ? (
-            <Step
-              title="Connect the tools your team uses"
-              lead="Luno reads each one with the permissions it already has. Start with where decisions happen; you can add more any time."
-              wide
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="font-mono text-[11px] tracking-[0.06em] text-ink-3 uppercase">
-                  {connected.length} connected · recommended for {company}
-                </p>
-                <button
-                  type="button"
-                  onClick={connectAll}
-                  disabled={pending || halcyonTools.every((id) => connected.includes(id))}
-                  className="text-[13px] text-ink-2 underline decoration-rule-strong underline-offset-4 hover:text-ink hover:decoration-signal disabled:no-underline disabled:opacity-50"
-                >
-                  Connect all recommended
-                </button>
-              </div>
-              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {halcyonTools.map((id) => (
-                  <ToolCard
-                    key={id}
-                    connector={connectorById[id]}
-                    connected={connected.includes(id)}
-                    onConnect={() => setConnecting(connectorById[id])}
-                  />
-                ))}
-              </ul>
-              <details className="group rounded-lg border border-rule bg-paper-raised">
-                <summary className="cursor-pointer list-none px-4 py-3 text-[13px] text-ink-2 marker:hidden">
-                  <span className="group-open:hidden">Show {EXTRA_TOOLS.length} more tools</span>
-                  <span className="hidden group-open:inline">Fewer tools</span>
-                </summary>
-                <ul className="grid grid-cols-1 gap-3 border-t border-rule p-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {EXTRA_TOOLS.map((id) => (
-                    <ToolCard
-                      key={id}
-                      connector={connectorById[id]}
-                      connected={connected.includes(id)}
-                      onConnect={() => setConnecting(connectorById[id])}
-                    />
-                  ))}
-                </ul>
-              </details>
-              <Nav
-                onBack={back}
-                onNext={next}
-                nextLabel={connected.length ? "Continue" : "Skip for now"}
-              />
-            </Step>
           ) : step === "privacy" ? (
             <Step
               title="Decide what Luno never reads"
-              lead="Exclusions apply before anything is fetched, and again at search time. People can add their own later."
+              lead="Exclusions apply before anything is fetched, and again at search time. You can change them later in Settings → Privacy."
             >
-              <ul className="divide-y divide-rule rounded-lg border border-rule bg-paper-raised">
-                <ToggleRow
-                  title="#people-ops"
-                  detail="Slack · private channel"
-                  checked={exclusions.peopleOps}
-                  onChange={(v) => setExclusions((e) => ({ ...e, peopleOps: v }))}
-                />
-                <ToggleRow
-                  title="Drive › Legal"
-                  detail="Google Drive · shared drive"
-                  checked={exclusions.legal}
-                  onChange={(v) => setExclusions((e) => ({ ...e, legal: v }))}
-                />
-                <ToggleRow
-                  title="#random"
-                  detail="Slack · public channel"
-                  checked={exclusions.random}
-                  onChange={(v) => setExclusions((e) => ({ ...e, random: v }))}
-                />
-                {extraExclusions.map((x) => (
-                  <li key={x} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <span className="text-sm">{x}</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${x}`}
-                      onClick={() => setExtraExclusions((l) => l.filter((y) => y !== x))}
-                      className="text-ink-3 hover:text-ink"
-                    >
-                      <XIcon className="size-4" />
-                    </button>
-                  </li>
-                ))}
-                <li className="px-4 py-3">
-                  <form
-                    className="flex gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      const v = exclusionDraft.trim()
-                      if (v) setExtraExclusions((l) => [...l, v])
-                      setExclusionDraft("")
-                    }}
-                  >
-                    <input
-                      value={exclusionDraft}
-                      onChange={(e) => setExclusionDraft(e.target.value)}
-                      placeholder="Exclude a channel, folder, label, person or domain"
-                      aria-label="Add an exclusion"
-                      className={cn(inputClass, "h-9 text-[13px]")}
+              {sampleData ? (
+                <ul className="divide-y divide-rule rounded-lg border border-rule bg-paper-raised">
+                  {SAMPLE_EXCLUSIONS.map((x) => (
+                    <ToggleRow
+                      key={x.external_id}
+                      title={x.label}
+                      detail={x.detail}
+                      checked={switches[x.external_id]}
+                      onChange={(v) => setSwitches((m) => ({ ...m, [x.external_id]: v }))}
                     />
-                    <button
-                      type="submit"
-                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-rule-strong px-3 text-[13px] hover:border-ink-3"
+                  ))}
+                  {extraExclusions.map((x) => (
+                    <li
+                      key={x.external_id}
+                      className="flex items-center justify-between gap-3 px-4 py-3"
                     >
-                      <PlusIcon className="size-3.5" />
-                      Add
-                    </button>
-                  </form>
-                </li>
-              </ul>
+                      <span className="min-w-0 text-sm break-words">{x.label}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${x.label}`}
+                        onClick={() =>
+                          setExtraExclusions((l) =>
+                            l.filter((y) => y.external_id !== x.external_id),
+                          )
+                        }
+                        className="text-ink-3 hover:text-ink"
+                      >
+                        <XIcon className="size-4" />
+                      </button>
+                    </li>
+                  ))}
+                  <li className="px-4 py-3">
+                    <form
+                      className="flex gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        if (!exclusionDraft.trim()) return
+                        const parsed = parseExclusion(exclusionDraft)
+                        if (!parsed) {
+                          setExclusionError("Name a channel like #hr or a folder like Drive › HR.")
+                          return
+                        }
+                        setExclusionError(null)
+                        setExtraExclusions((l) =>
+                          l.some((y) => y.external_id === parsed.external_id) ? l : [...l, parsed],
+                        )
+                        setExclusionDraft("")
+                      }}
+                    >
+                      <input
+                        value={exclusionDraft}
+                        onChange={(e) => setExclusionDraft(e.target.value)}
+                        placeholder="Leave out a channel (#hr) or a folder (Drive › HR)"
+                        aria-label="Add an exclusion"
+                        aria-describedby={exclusionError ? "exclusion-error" : undefined}
+                        className={cn(inputClass, "h-9 text-[13px]")}
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-rule-strong px-3 text-[13px] hover:border-ink-3"
+                      >
+                        <PlusIcon className="size-3.5" />
+                        Add
+                      </button>
+                    </form>
+                    {exclusionError ? (
+                      <p id="exclusion-error" role="alert" className="mt-2 text-xs text-signal">
+                        {exclusionError}
+                      </p>
+                    ) : null}
+                  </li>
+                </ul>
+              ) : (
+                <p className="rounded-lg border border-rule bg-paper-raised px-4 py-3.5 text-[13px] leading-relaxed text-ink-2">
+                  When you connect each tool, you choose which channels and folders Luno reads.
+                  Anything you leave out is never fetched.
+                </p>
+              )}
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {[
                   ["Direct messages between people", "Never read, in Slack or Teams"],
@@ -551,50 +585,89 @@ export function OnboardingFlow({
                   </li>
                 ))}
               </ul>
-              <Nav onBack={back} onNext={next} />
+              <Nav
+                onBack={back}
+                onNext={create}
+                nextLabel={pending ? "Creating your workspace…" : "Create workspace"}
+                nextDisabled={pending}
+              />
+            </Step>
+          ) : step === "connect" ? (
+            <Step
+              title="Connect the tools your team uses"
+              lead={
+                sampleData
+                  ? "Every tool here is the Halcyon sample company’s, read with the permissions it has. Start with where decisions happen; you can add more any time."
+                  : "Luno reads each one with the permissions it already has. Start with where decisions happen; you can add more any time."
+              }
+              wide
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="font-mono text-[11px] tracking-[0.06em] text-ink-3 uppercase">
+                  {connections.length} connected · recommended for {company}
+                </p>
+                {recommended.length ? (
+                  <button
+                    type="button"
+                    onClick={connectAll}
+                    disabled={pending || !missing.length}
+                    className="text-[13px] text-ink-2 underline decoration-rule-strong underline-offset-4 hover:text-ink hover:decoration-signal disabled:no-underline disabled:opacity-50"
+                  >
+                    Connect all recommended
+                  </button>
+                ) : null}
+              </div>
+              {list && !available.size ? (
+                <p className="rounded-lg border border-rule bg-paper-raised px-4 py-3.5 text-[13px] leading-relaxed text-ink-2">
+                  No tools are set up on this deployment yet: an administrator adds each tool’s
+                  OAuth app first. You can skip this and connect them from Connections later.
+                </p>
+              ) : null}
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {halcyonTools.map((id) => (
+                  <ToolCard
+                    key={id}
+                    connector={connectorById[id]}
+                    state={stateFor(id)}
+                    available={available.has(id)}
+                    sample={sampleData}
+                    onConnect={() => setConnecting(connectorById[id])}
+                  />
+                ))}
+              </ul>
+              <details className="group rounded-lg border border-rule bg-paper-raised">
+                <summary className="cursor-pointer list-none px-4 py-3 text-[13px] text-ink-2 marker:hidden">
+                  <span className="group-open:hidden">Show {EXTRA_TOOLS.length} more tools</span>
+                  <span className="hidden group-open:inline">Fewer tools</span>
+                </summary>
+                <ul className="grid grid-cols-1 gap-3 border-t border-rule p-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {EXTRA_TOOLS.map((id) => (
+                    <ToolCard
+                      key={id}
+                      connector={connectorById[id]}
+                      state={stateFor(id)}
+                      available={available.has(id)}
+                      sample={sampleData}
+                      onConnect={() => setConnecting(connectorById[id])}
+                    />
+                  ))}
+                </ul>
+              </details>
+              <Nav onNext={next} nextLabel={connections.length ? "Continue" : "Skip for now"} />
             </Step>
           ) : step === "invite" ? (
             <Step
               title="Invite your team"
-              lead="Luno gets more useful with every person who asks it things. Invitations go out when you finish; each person connects their own email."
+              lead="Luno gets more useful with every person who asks it things. Each person only ever sees what their own access allows."
             >
-              <p className="font-mono text-[11px] tracking-[0.06em] text-ink-3 uppercase">
-                From your directory
-              </p>
-              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {SUGGESTED_INVITES.map((id) => {
-                  const p = directory[id]
-                  const on = invites.includes(id)
-                  return (
-                    <li key={id}>
-                      <label
-                        className={cn(
-                          "flex cursor-pointer items-center gap-3 rounded-lg border bg-paper-raised px-3 py-2.5 transition-colors",
-                          on ? "border-ink-3" : "border-rule hover:border-rule-strong",
-                        )}
-                      >
-                        <Checkbox
-                          checked={on}
-                          onCheckedChange={(v) =>
-                            setInvites((l) => (v === true ? [...l, id] : l.filter((x) => x !== id)))
-                          }
-                        />
-                        <Avatar person={p} size="md" />
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium">{p.name}</span>
-                          <span className="block truncate text-xs text-ink-3">{p.role}</span>
-                        </span>
-                      </label>
-                    </li>
-                  )
-                })}
-              </ul>
               <form
                 className="flex gap-2"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  const v = inviteDraft.trim()
-                  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) setInviteEmails((l) => [...l, v])
+                  const v = inviteDraft.trim().toLowerCase()
+                  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && !inviteEmails.includes(v)) {
+                    setInviteEmails((l) => [...l, v])
+                  }
                   setInviteDraft("")
                 }}
               >
@@ -603,6 +676,7 @@ export function OnboardingFlow({
                   onChange={(e) => setInviteDraft(e.target.value)}
                   placeholder="name@company.com"
                   aria-label="Invite by email"
+                  type="email"
                   className={cn(inputClass, "h-10")}
                 />
                 <button
@@ -618,9 +692,9 @@ export function OnboardingFlow({
                   {inviteEmails.map((e) => (
                     <li
                       key={e}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-rule-strong px-3 py-1 text-[13px]"
+                      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-rule-strong px-3 py-1 text-[13px]"
                     >
-                      {e}
+                      <span className="truncate">{e}</span>
                       <button
                         type="button"
                         aria-label={`Remove ${e}`}
@@ -632,13 +706,21 @@ export function OnboardingFlow({
                     </li>
                   ))}
                 </ul>
-              ) : null}
+              ) : (
+                <p className="text-[13px] text-ink-3">
+                  They get an email with a link, and join {company} when they sign in with that
+                  address.
+                </p>
+              )}
               <Nav
                 onBack={back}
-                onNext={next}
+                onNext={invite}
+                nextDisabled={pending}
                 nextLabel={
-                  invites.length + inviteEmails.length
-                    ? `Invite ${invites.length + inviteEmails.length} and continue`
+                  inviteEmails.length
+                    ? pending
+                      ? "Sending…"
+                      : `Invite ${inviteEmails.length} and continue`
                     : "Skip for now"
                 }
               />
@@ -646,13 +728,8 @@ export function OnboardingFlow({
           ) : (
             <Reading
               company={company}
-              connected={connected}
-              excluded={[
-                ...(exclusions.peopleOps ? ["#people-ops"] : []),
-                ...(exclusions.legal ? ["Drive › Legal"] : []),
-                ...(exclusions.random ? ["#random"] : []),
-                ...extraExclusions,
-              ]}
+              sample={sampleData}
+              list={list}
               pending={pending}
               onFinish={finish}
             />
@@ -660,13 +737,18 @@ export function OnboardingFlow({
         </main>
       </div>
 
-      <ConnectDialog
-        connector={connecting}
-        workspaceName={company || "your"}
-        userEmail={user.email}
-        onClose={() => setConnecting(null)}
-        onConnected={(id) => setConnected((l) => (l.includes(id) ? l : [...l, id]))}
-      />
+      {slug ? (
+        <ConnectDialog
+          connector={connecting}
+          slug={slug}
+          workspaceName={company || "your"}
+          userEmail={user.email}
+          sample={sampleData}
+          connection={connecting ? connectionOf(connecting.id) : undefined}
+          onClose={() => setConnecting(null)}
+          onConnected={() => refresh()}
+        />
+      ) : null}
     </div>
   )
 }
@@ -756,13 +838,18 @@ function Nav({
 
 function ToolCard({
   connector,
-  connected,
+  state,
+  available,
+  sample,
   onConnect,
 }: {
   connector: Connector
-  connected: boolean
+  state: ConnectionState | null
+  available: boolean
+  sample: boolean
   onConnect: () => void
 }) {
+  const connected = state !== null
   return (
     <li
       className={cn(
@@ -784,18 +871,39 @@ function ToolCard({
       <p className="mt-3 text-sm font-semibold">{connector.name}</p>
       <p className="mt-1 flex-1 text-[13px] leading-snug text-ink-3">{connector.blurb}</p>
       {!connected ? (
-        <button
-          type="button"
-          onClick={onConnect}
-          disabled={connector.comingSoon}
-          className="mt-4 h-8 rounded-md border border-rule-strong text-[13px] font-medium transition-colors hover:border-ink-3 disabled:opacity-40"
-        >
-          Connect
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={onConnect}
+            disabled={!available}
+            className="mt-4 h-8 rounded-md border border-rule-strong text-[13px] font-medium transition-colors hover:border-ink-3 disabled:opacity-40"
+          >
+            Connect
+          </button>
+          {!available && !connector.comingSoon ? (
+            <p className="mt-2 font-mono text-[10px] text-ink-3">
+              {sample ? "Not in the sample company" : "Not set up on this deployment"}
+            </p>
+          ) : null}
+        </>
       ) : (
         <p className="mt-4 flex items-center gap-1.5 font-mono text-[11px] text-ink-3">
-          <span className="live-dot size-1.5 rounded-full bg-ok text-ok" />
-          Reading, newest first
+          {state === "failing" ? (
+            <>
+              <span className="size-1.5 rounded-full bg-signal" />
+              Needs attention
+            </>
+          ) : state === "ready" ? (
+            <>
+              <span className="size-1.5 rounded-full bg-ok" />
+              Read and searchable
+            </>
+          ) : (
+            <>
+              <span className="live-dot size-1.5 rounded-full bg-ok text-ok" />
+              Reading, newest first
+            </>
+          )}
         </p>
       )}
     </li>
