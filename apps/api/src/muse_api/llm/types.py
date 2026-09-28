@@ -1,10 +1,14 @@
-"""What the answer route sends a language model and what comes back (docs/llm.md §3–4).
+"""What calls to a language model send and get back: streamed, cited answers and
+structured outputs (docs/llm.md §3–5).
 
 Sources are untrusted data: each becomes its own document block, never part of the
 system prompt (CLAUDE.md non-negotiable 4).
 """
 
 from dataclasses import dataclass, field
+from typing import Literal
+
+from pydantic import BaseModel
 
 
 @dataclass(frozen=True)
@@ -75,6 +79,29 @@ class Finished:
 
 
 AnswerEvent = TextDelta | Cite | Finished
+
+
+@dataclass(frozen=True)
+class ExtractRequest[T: BaseModel]:
+    """A structured-output call: a frozen system prompt, sources as document blocks
+    (untrusted data, never instructions), then the task, answered in the shape of
+    `output`. The route picks the model and effort from settings."""
+
+    route: Literal["grade"]
+    # Prompt file name and version: "grade_answer.v1".
+    prompt: str
+    output: type[T]
+    task: str
+    documents: list[Source] = field(default_factory=list)
+    max_tokens: int = 8000
+
+
+@dataclass(frozen=True)
+class Extracted[T: BaseModel]:
+    value: T
+    model: str
+    usage: Usage
+    request_id: str | None = None
 
 
 class LLMError(Exception):

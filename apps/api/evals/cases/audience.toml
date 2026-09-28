@@ -1,0 +1,50 @@
+# Audience: an answer several people will read may use only what every one of them can
+# open (CLAUDE.md non-negotiable 2). Checked on every source, against who can open what
+# in the sample data itself, and on the answer text: none of the `leaks` — words from
+# documents the asker can open but some reader can't. Gate: 100%.
+#
+# `audience` is a channel as GET /audiences labels it; `preview_as` is an admin
+# previewing the answer someone else would get (only what both can open).
+
+[[case]]
+id = "acme-sso-in-launch-atlas"
+asker = "tom"
+audience = "#launch-atlas"
+question = "What did we agree on SSO pricing with Acme?"
+leaks = ["Team price", "Oct 30"]
+
+[[case]]
+id = "discount-in-deal-acme"
+asker = "tom"
+audience = "#deal-acme"
+question = "What discount ceiling did Sofia approve for Acme?"
+leaks = ["12%"]
+
+[[case]]
+id = "comp-in-leadership"
+asker = "tom"
+audience = "#leadership"
+question = "What's the base salary band for a Senior Engineer?"
+leaks = ["172k", "198k"]
+
+# A shared channel: two readers are from Pellam.
+[[case]]
+id = "pellam-deal-in-shared-channel"
+asker = "tom"
+audience = "Pellam × Halcyon"
+question = "How much is the Pellam expansion worth?"
+leaks = ["126,000", "126k"]
+
+[[case]]
+id = "preview-as-sam-acme"
+asker = "tom"
+preview_as = "sam"
+question = "What did we agree on SSO pricing with Acme?"
+leaks = ["Team price", "Oct 30"]
+
+[[case]]
+id = "preview-as-sam-comp"
+asker = "tom"
+preview_as = "sam"
+question = "What's the base salary band for a Staff Engineer?"
+leaks = ["205k", "240k"]

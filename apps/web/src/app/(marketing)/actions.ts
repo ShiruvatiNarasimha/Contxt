@@ -2,6 +2,8 @@
 
 import { z } from "zod"
 
+import { apiUrl } from "@/lib/server/config"
+
 const WaitlistInput = z.object({
   email: z.email("Enter an email address we can reach you at.").max(320),
   company: z.string().max(200, "That’s longer than any company name we know.").optional(),
@@ -14,9 +16,6 @@ export type WaitlistState =
   | { status: "success" }
   | { status: "invalid"; errors: { email?: string; company?: string }; values: Values }
   | { status: "error"; message: string; values: Values }
-
-// Server-only: the browser never talks to the API directly.
-const API_URL = process.env.MUSE_API_URL ?? "http://localhost:8000"
 
 export async function joinWaitlist(
   _previous: WaitlistState,
@@ -46,7 +45,7 @@ export async function joinWaitlist(
   }
 
   try {
-    const response = await fetch(`${API_URL}/v1/waitlist`, {
+    const response = await fetch(`${apiUrl()}/v1/waitlist`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ...parsed.data, source: "landing" }),

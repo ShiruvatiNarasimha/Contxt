@@ -2,18 +2,23 @@
 
 By default it answers from the first sentence of each of the first two sources, each
 cited, so tests see real citations mapped back to real passages. It can also play a
-script, fail, or wait (to test stopping mid-answer), and it keeps every request it
-received so tests can check exactly what reached the model.
+script, fail, or wait (to test stopping mid-answer), return queued structured
+outputs, and it keeps every request it received so tests can check exactly what
+reached the model.
 """
 
 import asyncio
 from collections.abc import AsyncIterator, Sequence
+
+from pydantic import BaseModel
 
 from muse_api.llm.extractive import lead
 from muse_api.llm.types import (
     AnswerEvent,
     AnswerRequest,
     Cite,
+    Extracted,
+    ExtractRequest,
     Finished,
     LLMError,
     TextDelta,
@@ -38,6 +43,9 @@ class FakeLLM:
         self.hold = hold
         self.requests: list[AnswerRequest] = []
         self.closed_early = 0
+        # Structured outputs to return, in order; each must match the request's `output`.
+        self.extracted: list[BaseModel] = []
+        self.extract_requests: list[ExtractRequest[BaseModel]] = []
 
     async def aclose(self) -> None:
         return None
@@ -59,6 +67,17 @@ class FakeLLM:
             raise
         if not any(isinstance(e, Finished) for e in events):
             yield Finished(model=self.model, usage=Usage(input_tokens=100, output_tokens=20))
+
+    async def extract[T: BaseModel](self, req: ExtractRequest[T]) -> Extracted[T]:
+        self.extract_requests.append(req)
+        if self.error is not None:
+            raise self.error
+        if not self.extracted:
+            raise LLMError("FakeLLM has no structured output queued.", retryable=False)
+        value = self.extracted.pop(0)
+        if not isinstance(value, req.output):
+            raise TypeError(f"Queued {type(value).__name__}, but the call wants {req.output}.")
+        return Extracted(value=value, model=self.model, usage=Usage(100, 20))
 
     @staticmethod
     def _default(req: AnswerRequest) -> list[AnswerEvent]:

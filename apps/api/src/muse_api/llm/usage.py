@@ -20,9 +20,18 @@ PRICES: dict[str, tuple[Decimal, Decimal]] = {
 _MILLION = Decimal(1_000_000)
 
 
+def price_of(model: str) -> tuple[Decimal, Decimal] | None:
+    """Per-million prices for a model id, including dated snapshots of a known model
+    ("claude-opus-5-20260915" → "claude-opus-5"); None when unknown."""
+    if model in PRICES:
+        return PRICES[model]
+    known = [k for k in PRICES if model.startswith(f"{k}-")]
+    return PRICES[max(known, key=len)] if known else None
+
+
 def cost_usd(model: str, usage: Usage) -> Decimal:
     """Cost of one call; unknown models (and the no-model fallback) cost nothing here."""
-    price = PRICES.get(model)
+    price = price_of(model)
     if price is None:
         return Decimal(0)
     per_in, per_out = price

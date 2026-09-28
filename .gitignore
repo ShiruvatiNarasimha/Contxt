@@ -30,3 +30,6 @@ build/
 *.log
 .DS_Store
 .data/
+
+# Eval reports (make eval); the baseline in apps/api/evals/baseline.json is committed.
+apps/api/evals/reports/

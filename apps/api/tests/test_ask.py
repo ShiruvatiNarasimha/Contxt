@@ -208,6 +208,43 @@ async def test_in_a_channel_only_what_every_member_can_open_is_used(
     assert llm.requests[0].reader == "everyone here"
 
 
+async def test_every_channel_in_the_sample_company_is_an_audience_for_its_members(
+    halcyon: Halcyon,
+    client: AsyncClient,
+    session: AsyncSession,
+    runtime: Runtime,
+    llm: FakeLLM,
+) -> None:
+    await synced(client, session, runtime, halcyon, "slack", "google", "teams")
+    audiences = (
+        await client.get(f"/v1/workspaces/{halcyon.slug}/audiences", headers=halcyon.owner.headers)
+    ).json()["audiences"]
+    channels = {
+        a["label"]: (a["members"], a["external"]) for a in audiences if a["kind"] == "channel"
+    }
+    # #leadership is a Slack channel (and, separately, a Drive group): Luno can answer
+    # there. The Teams shared channel shows once, counting its two Pellam guests.
+    assert channels == {
+        "#deal-acme": (3, 0),
+        "#launch-atlas": (18, 0),
+        "#leadership": (4, 0),
+        "#people-ops": (2, 0),
+        "Pellam × Halcyon": (6, 2),
+    }
+    leadership = next(a for a in audiences if a["label"] == "#leadership")
+    events = await ask(
+        client,
+        halcyon,
+        halcyon.owner,
+        "Senior Engineer salary band",
+        audience=leadership["id"],
+    )
+    # Comp bands are for the People team; Ravi is in #leadership but not in it.
+    assert "Comp bands 2026" not in titles(events)
+    whys = {e["title"]: e["why"] for e in first(events, "done")["access"]["excluded"]}
+    assert whys["Comp bands 2026"] == "1 of 4 readers can’t open it"
+
+
 async def test_nobody_answers_in_a_channel_they_are_not_in(
     halcyon: Halcyon, client: AsyncClient, session: AsyncSession, runtime: Runtime, llm: FakeLLM
 ) -> None:

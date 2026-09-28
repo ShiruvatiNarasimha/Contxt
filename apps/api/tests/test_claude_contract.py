@@ -8,11 +8,21 @@ from typing import Any
 import httpx2
 import pytest
 from anthropic import AsyncAnthropic, DefaultAsyncHttpxClient
+from pydantic import BaseModel
 
 from muse_api.config import Settings
 from muse_api.llm import prompts
 from muse_api.llm.claude import ClaudeLLM
-from muse_api.llm.types import AnswerRequest, Cite, Finished, LLMError, Source, TextDelta, Turn
+from muse_api.llm.types import (
+    AnswerRequest,
+    Cite,
+    ExtractRequest,
+    Finished,
+    LLMError,
+    Source,
+    TextDelta,
+    Turn,
+)
 
 
 def sse(*events: dict[str, Any]) -> bytes:
@@ -218,3 +228,92 @@ async def test_api_errors_become_plain_words(status: int, retryable: bool, words
     assert words in caught.value.message
     assert caught.value.retryable is retryable
     assert caught.value.request_id == "req_123"
+
+
+class Verdicts(BaseModel):
+    ok: bool
+    reason: str
+
+
+EXTRACT = ExtractRequest(
+    route="grade",
+    prompt="grade_answer.v1",
+    output=Verdicts,
+    task="Judge M1.",
+    documents=[Source(key="1", title="[1] Atlas plan", context="", text="Launch: Oct 14.")],
+)
+
+
+def message(text: str, stop_reason: str = "end_turn") -> dict[str, Any]:
+    return {
+        "id": "msg_2",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-opus-5",
+        "content": [{"type": "text", "text": text}],
+        "stop_reason": stop_reason,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 800, "output_tokens": 60},
+    }
+
+
+async def test_structured_outputs_follow_the_contract() -> None:
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx2.Response(
+            200,
+            headers={"request-id": "req_456"},
+            json=message('{"ok": true, "reason": "Stated in [1]."}'),
+        )
+
+    result = await claude(handler, llm_grade_effort="medium").extract(EXTRACT)
+    body = seen["body"]
+    # The route's model and effort come from settings; thinking stays adaptive.
+    assert body["model"] == "claude-opus-5"
+    assert body["thinking"] == {"type": "adaptive"}
+    assert body["output_config"]["effort"] == "medium"
+    assert body["output_config"]["format"]["type"] == "json_schema"
+    assert set(body["output_config"]["format"]["schema"]["properties"]) == {"ok", "reason"}
+    assert body["system"] == [
+        {
+            "type": "text",
+            "text": prompts.load("grade_answer.v1"),
+            "cache_control": {"type": "ephemeral"},
+        }
+    ]
+    # Sources are document blocks (data), not citable: citations can't be combined
+    # with structured outputs. The task comes after them.
+    content = body["messages"][0]["content"]
+    assert content[0]["type"] == "document"
+    assert content[0]["source"]["data"] == "Launch: Oct 14."
+    assert "citations" not in content[0]
+    assert content[-1] == {"type": "text", "text": "Judge M1."}
+    assert result.value == Verdicts(ok=True, reason="Stated in [1].")
+    assert result.model == "claude-opus-5"
+    assert result.usage.input_tokens == 800
+    assert result.request_id == "req_456"
+
+
+async def test_a_structured_output_refusal_is_an_error() -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json=message("", stop_reason="refusal"))
+
+    with pytest.raises(LLMError) as caught:
+        await claude(handler).extract(EXTRACT)
+    assert caught.value.retryable is False
+
+
+async def test_structured_output_errors_become_plain_words() -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            429,
+            headers={"request-id": "req_789"},
+            json={"type": "error", "error": {"type": "rate_limit_error", "message": "slow down"}},
+        )
+
+    with pytest.raises(LLMError) as caught:
+        await claude(handler).extract(EXTRACT)
+    assert caught.value.retryable is True
+    assert caught.value.request_id == "req_789"

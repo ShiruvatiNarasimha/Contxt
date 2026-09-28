@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 API := cd apps/api &&
 
-.PHONY: help setup db-up db-down db-migrate db-revision dev-api dev-worker dev-web gen-api test lint typecheck fmt check
+.PHONY: help setup db-up db-down db-migrate db-revision dev-api dev-worker dev-web gen-api test lint typecheck fmt check eval
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "} {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -49,6 +49,9 @@ lint: ## Lint and format-check everything
 typecheck: ## Type-check everything
 	pnpm typecheck
 	$(API) uv run mypy
+
+eval: ## Eval suites on the Halcyon sample (spends up to $$5 on Claude if a key is set; max_usd=… to change)
+	$(API) uv run python -m evals --max-usd $(or $(max_usd),5) $(args)
 
 fmt: ## Auto-format everything
 	pnpm format

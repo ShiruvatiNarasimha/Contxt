@@ -4,6 +4,9 @@ from typing import Literal, Self
 from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# How hard the model works on a route (docs/llm.md §2).
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+
 
 class ConfigurationError(RuntimeError):
     """The process is configured in a way that must never run. Raised at startup."""
@@ -12,7 +15,10 @@ class ConfigurationError(RuntimeError):
 class Settings(BaseSettings):
     """Process configuration. Every field maps to a `MUSE_*` environment variable."""
 
-    model_config = SettingsConfigDict(env_prefix="MUSE_", env_file=".env", extra="ignore")
+    # A blank value means "not set" (`.env.example` leaves keys blank), never "".
+    model_config = SettingsConfigDict(
+        env_prefix="MUSE_", env_file=".env", extra="ignore", env_ignore_empty=True
+    )
 
     env: Literal["development", "test", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
@@ -71,13 +77,16 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("MUSE_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"),
     )
     llm_answer_model: str = "claude-opus-5"
-    llm_answer_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
+    llm_answer_effort: Effort = "high"
     llm_answer_max_tokens: int = 16000
     # Server-side fallback when the model declines (refusal): re-run on the model
     # Anthropic recommends for that category, inside the same call.
     llm_fallbacks: bool = True
     # Per-workspace spend cap for answers, in US dollars per day (0 = no cap).
     llm_daily_budget_usd: float = 25.0
+    # Grading answers in the eval suite (apps/api/evals); nothing at runtime uses it.
+    llm_grade_model: str = "claude-opus-5"
+    llm_grade_effort: Effort = "high"
 
     # ── Email ─────────────────────────────────────────────────────────────────
     # outbox: write .eml files to `mail_outbox_dir` (development). smtp / resend: send.

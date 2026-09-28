@@ -78,6 +78,15 @@ def _count(n: int, kind: str) -> str:
 
 # Sample groups that are channels in their tool (members see them as a conversation).
 _CHANNEL_GROUPS = {"deal-acme", "people-ops", "pellam-shared", "orbit-shared"}
+# Sample channels that are the same conversation as a channel group above.
+_CHANNEL_ALIASES = {"pellam-teams": "pellam-shared"}
+
+
+@cache
+def _slack_channels() -> frozenset[str]:
+    """Channel ids that are Slack channels: a Slack message is shared with its channel,
+    even where a group of the same name also exists (#leadership, Drive › Leadership)."""
+    return frozenset(ch["id"] for ch in company().raw["channels"] if ch["surface"] == "slack")
 
 
 @dataclass(frozen=True)
@@ -126,13 +135,13 @@ def _fill(text: str, ctx: ConnectorContext) -> str:
     return text.replace("{me}", ctx.owner_name or "Tom Becker")
 
 
-def _principal(entry: str) -> PrincipalRef:
+def _principal(entry: str, *, app: str | None = None) -> PrincipalRef:
     if entry.startswith("user:"):
         return PrincipalRef(PrincipalKind.identity, PROVIDER, entry.removeprefix("user:"))
     if entry == EVERYONE:
         return PrincipalRef(PrincipalKind.workspace, PROVIDER, EVERYONE)
-    kind = PrincipalKind.channel if entry in _CHANNEL_GROUPS else PrincipalKind.group
-    return PrincipalRef(kind, PROVIDER, entry)
+    channel = entry in _CHANNEL_GROUPS or (app == "slack" and entry in _slack_channels())
+    return PrincipalRef(PrincipalKind.channel if channel else PrincipalKind.group, PROVIDER, entry)
 
 
 def sample_directory(
@@ -194,10 +203,10 @@ def sample_directory(
             )
         )
         memberships += [(ref, person[m]) for m in g["members"]]
-    # Channels people answer in that aren't also access groups (#launch-atlas).
-    known = {g["id"] for g in c.raw["groups"]}
+    # Channels people answer in. A channel group (#deal-acme) is already one; #leadership
+    # is a Slack channel of its own beside the Drive group of the same people.
     for ch in c.raw["channels"]:
-        if ch["id"] in known or ch["id"] in {"leadership", "pellam-teams"}:
+        if ch["id"] in _CHANNEL_GROUPS or ch["id"] in _CHANNEL_ALIASES:
             continue
         ref = PrincipalRef(PrincipalKind.channel, PROVIDER, ch["id"])
         principals.append(PrincipalSpec(ref=ref, display_name=ch["label"], source=ch["detail"]))
@@ -300,7 +309,7 @@ def to_document(doc: dict[str, Any], ctx: ConnectorContext) -> NormalizedDocumen
         created_at=when,
         updated_at=when,
         parts=[Part(text=_fill(doc["text"], ctx), occurred_at=when, author=author)],
-        acl=[_principal(entry) for entry in doc["acl"]],
+        acl=[_principal(entry, app=doc["app"]) for entry in doc["acl"]],
         flags=["injection"] if doc["flagged"] == "injection" else [],
         attributes={
             "sample_id": doc["id"],

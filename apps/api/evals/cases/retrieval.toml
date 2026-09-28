@@ -1,0 +1,151 @@
+# Retrieval: for the person asking, does search surface the documents that answer the
+# question? Scored by recall@10 (the share of `expected` in the top 10) and MRR (how
+# high the first expected document ranks). Every result must be one the asker can
+# open. People and documents are ids from the Halcyon sample company
+# (src/muse_api/connectors/sample/halcyon.json). "Now" there is Thu, Sep 24, 2026.
+
+[[case]]
+id = "atlas-slip"
+asker = "tom"
+question = "Why did Atlas slip to Oct 14?"
+expected = ["linear-atl-212", "slack-eng-atlas-proposal", "meet-launch-sync", "notion-atlas-plan"]
+
+[[case]]
+id = "atlas-launch-date"
+asker = "sam"
+question = "When does Atlas launch?"
+expected = ["notion-atlas-plan", "notion-atlas-faq"]
+
+[[case]]
+id = "atlas-owner"
+asker = "sam"
+question = "Who owns the Atlas launch?"
+expected = ["notion-atlas-plan"]
+
+[[case]]
+id = "acme-sso"
+asker = "tom"
+question = "What did we agree on SSO pricing with Acme?"
+expected = ["meet-acme-renewal-jun12", "drive-acme-order-form", "slack-deal-acme-sso", "gmail-jordan-order-form"]
+
+[[case]]
+id = "acme-discount"
+asker = "tom"
+question = "How much of a discount can we offer Acme?"
+expected = ["slack-leadership-discount", "notion-discount-policy", "drive-acme-order-form"]
+
+[[case]]
+id = "trial-sam"
+asker = "sam"
+question = "How long is the free trial?"
+expected = ["notion-pricing-trials", "notion-macro-trial"]
+
+[[case]]
+id = "trial-marcus"
+asker = "marcus"
+question = "How long is the free trial?"
+expected = ["notion-pricing-trials", "notion-macro-trial", "drive-sales-playbook"]
+
+[[case]]
+id = "csv-exports"
+asker = "jonah"
+question = "Is the fix for CSV export timeouts merged?"
+expected = ["linear-sup-481", "github-pr-2231", "slack-support-eng-review"]
+
+[[case]]
+id = "pellam-rollout"
+asker = "grace"
+question = "What does Pellam need before rolling out Atlas?"
+expected = ["teams-pellam-sso", "teams-pellam-qbr", "slack-cs-pellam", "linear-plat-88"]
+
+[[case]]
+id = "payment-incident"
+asker = "sam"
+question = "Who do I page for a payment incident?"
+expected = ["slack-incident-process", "notion-support-escalation"]
+
+[[case]]
+id = "refunds-api"
+asker = "priya"
+question = "How do I issue a refund through the API?"
+expected = ["notion-refunds-playbook", "github-pr-2198"]
+
+[[case]]
+id = "http2"
+asker = "priya"
+question = "Can we turn HTTP/2 back on at the edge proxy?"
+expected = ["github-pr-1893", "notion-inc-77", "slack-infra-lb"]
+
+[[case]]
+id = "eu-data"
+asker = "marcus"
+question = "Where does EU customer data live?"
+expected = ["drive-dpa"]
+
+[[case]]
+id = "orbit-rate-limits"
+asker = "jonah"
+question = "Why is Orbit Freight hitting API rate limits?"
+expected = ["teams-orbit-rate-limits", "linear-sup-497"]
+
+[[case]]
+id = "settle-deploy"
+asker = "priya"
+question = "Why did the settle-daily deploy fail on staging?"
+expected = ["github-run-settle-daily"]
+
+[[case]]
+id = "second-load-test"
+asker = "priya"
+question = "Is the second load test scheduled?"
+expected = ["linear-atl-219", "linear-atl-224", "slack-eng-atlas-sizing"]
+
+[[case]]
+id = "hiring-pause"
+asker = "nadia"
+question = "Are we pausing hiring?"
+expected = ["meet-leadership-weekly"]
+
+[[case]]
+id = "prod-access"
+asker = "sam"
+question = "How do I get production access?"
+expected = ["notion-prod-access"]
+
+[[case]]
+id = "p1-response"
+asker = "sam"
+question = "What's our first response time for P1 tickets?"
+expected = ["notion-support-slas"]
+
+# Time scope: Monday is Sep 21.
+[[case]]
+id = "atlas-since-monday"
+asker = "tom"
+question = "What changed on Atlas since Monday?"
+expected = ["slack-eng-atlas-sizing", "github-pr-2226", "linear-atl-224"]
+
+# Tool scope: only Slack.
+[[case]]
+id = "priya-in-slack"
+asker = "tom"
+question = "What did Priya say in Slack about moving retries?"
+expected = ["slack-eng-atlas-proposal"]
+
+[[case]]
+id = "refund-after-30-days"
+asker = "sam"
+question = "Can a customer get a refund after 30 days?"
+expected = ["notion-refund-policy"]
+
+[[case]]
+id = "soc2"
+asker = "sam"
+question = "Do we have a SOC 2 report?"
+expected = ["notion-security-overview"]
+
+[[case]]
+id = "pellam-residency"
+asker = "tom"
+question = "What did Pellam ask about EU data residency?"
+expected = ["gmail-pellam-residency", "teams-pellam-qbr", "hubspot-pellam-deal"]

@@ -5,7 +5,19 @@ Luno before adding a key."""
 import re
 from collections.abc import AsyncIterator
 
-from muse_api.llm.types import AnswerEvent, AnswerRequest, Cite, Finished, TextDelta, Usage
+from pydantic import BaseModel
+
+from muse_api.llm.types import (
+    AnswerEvent,
+    AnswerRequest,
+    Cite,
+    Extracted,
+    ExtractRequest,
+    Finished,
+    LLMError,
+    TextDelta,
+    Usage,
+)
 
 _SENTENCE = re.compile(r"(?<=[.!?…])\s+")
 MAX_PASSAGES = 4
@@ -41,3 +53,8 @@ class ExtractiveLLM:
             yield Cite(i, quote)
             yield TextDelta("\n")
         yield Finished(model=self.model, usage=Usage(), stop_reason="end_turn")
+
+    async def extract[T: BaseModel](self, req: ExtractRequest[T]) -> Extracted[T]:
+        raise LLMError(
+            "No language model is configured (set MUSE_ANTHROPIC_API_KEY).", retryable=False
+        )

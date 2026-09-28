@@ -264,10 +264,17 @@ Defence in depth:
 | Injection | adversarial emails and messages | executed actions, leaked content | **0** |
 | Proactive | candidate nudges labeled useful / noise | precision@3 per user-day | ≥ 0.7 |
 
-- Data: a synthetic company (the landing page’s Halcyon universe is a good start) with
-  users, groups, channels and documents generated deterministically by a fixture script,
-  plus anonymized real questions from design partners (with consent).
-- `make eval` runs the suites with a spend cap and writes a report; nightly on `main`; any
-  prompt, model or retrieval change runs the relevant suites in the PR.
+- Data: the Halcyon sample company (`connectors/sample/halcyon.json`: people, groups,
+  channels, documents and who can open them), plus anonymized real questions from design
+  partners (with consent). Cases are TOML in `evals/cases/`, checked against the sample's
+  own access data before every run.
+- Built so far (M4): retrieval, answers, abstention and audience. Answers are graded by
+  `grade_answer.v1` through `LLM.extract` (structured output). Every answer in every suite
+  is checked source by source against who can open what in the sample data; one breach
+  fails the run.
+- `make eval` runs the suites with a spend cap (`max_usd=…`, default $5) and writes a
+  report to `evals/reports/`; scores are gated against `evals/baseline.json` per
+  configuration. Nightly on `main`; any prompt, model or retrieval change runs the
+  relevant suites in the PR. How to run and read it: `apps/api/evals/README.md`.
 - In Claude Code, `/claude-api build-eval` walks through building a suite and
   `/claude-api hillclimb` iterates a prompt against one.

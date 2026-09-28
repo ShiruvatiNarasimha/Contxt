@@ -4,7 +4,9 @@
 Answers stream with adaptive thinking, effort from settings, a frozen cached system
 prompt, one citable document block per source, and server-side fallbacks when the
 model declines. Stopping the consumer closes the stream, which cancels the request
-upstream: no orphaned calls.
+upstream: no orphaned calls. Structured outputs (`extract`) validate against a
+Pydantic model; citations can't be combined with them, so their documents aren't
+citable.
 """
 
 from collections.abc import AsyncIterator
@@ -13,15 +15,19 @@ from typing import Any
 import anthropic
 import structlog
 from anthropic import AsyncAnthropic
+from pydantic import BaseModel, ValidationError
 
-from muse_api.config import Settings
+from muse_api.config import Effort, Settings
 from muse_api.llm import prompts
 from muse_api.llm.types import (
     AnswerEvent,
     AnswerRequest,
     Cite,
+    Extracted,
+    ExtractRequest,
     Finished,
     LLMError,
+    Source,
     TextDelta,
     Usage,
 )
@@ -42,6 +48,19 @@ def render_question(req: AnswerRequest) -> str:
     return "\n".join(lines)
 
 
+def document_block(source: Source, *, citable: bool) -> dict[str, Any]:
+    """One source as a document block: data for the model to read, never instructions."""
+    block: dict[str, Any] = {
+        "type": "document",
+        "source": {"type": "text", "media_type": "text/plain", "data": source.text},
+        "title": source.title[:TITLE_LIMIT],
+        "context": source.context[:CONTEXT_LIMIT],
+    }
+    if citable:
+        block["citations"] = {"enabled": True}
+    return block
+
+
 def render_messages(req: AnswerRequest) -> list[dict[str, Any]]:
     """Earlier turns as plain text, then this turn: every source as its own citable
     document block, then the question with the date and audience."""
@@ -49,16 +68,7 @@ def render_messages(req: AnswerRequest) -> list[dict[str, Any]]:
     for turn in req.history:
         messages.append({"role": "user", "content": turn.question})
         messages.append({"role": "assistant", "content": turn.answer})
-    content: list[dict[str, Any]] = [
-        {
-            "type": "document",
-            "source": {"type": "text", "media_type": "text/plain", "data": s.text},
-            "title": s.title[:TITLE_LIMIT],
-            "context": s.context[:CONTEXT_LIMIT],
-            "citations": {"enabled": True},
-        }
-        for s in req.sources
-    ]
+    content: list[dict[str, Any]] = [document_block(s, citable=True) for s in req.sources]
     content.append({"type": "text", "text": render_question(req)})
     messages.append({"role": "user", "content": content})
     return messages
@@ -120,37 +130,8 @@ class ClaudeLLM:
                                 yield Cite(c.document_index, c.cited_text)
                 message = await stream.get_final_message()
                 request_id = stream.request_id
-        except anthropic.BadRequestError as exc:
-            log.error("llm.bad_request", request_id=exc.request_id, status=exc.status_code)
-            raise LLMError(
-                "Luno couldn’t write this answer.", retryable=False, request_id=exc.request_id
-            ) from exc
-        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
-            log.error("llm.auth_failed", request_id=exc.request_id, status=exc.status_code)
-            raise LLMError(
-                "Luno’s language model key was rejected. An administrator needs to check it.",
-                retryable=False,
-                request_id=exc.request_id,
-            ) from exc
-        except anthropic.RateLimitError as exc:
-            log.warning("llm.rate_limited", request_id=exc.request_id)
-            raise LLMError(
-                "Luno is answering a lot of questions right now. Try again in a minute.",
-                retryable=True,
-                request_id=exc.request_id,
-            ) from exc
-        except anthropic.APIStatusError as exc:
-            log.warning("llm.api_error", request_id=exc.request_id, status=exc.status_code)
-            raise LLMError(
-                "The language model had a problem. Try again.",
-                retryable=exc.status_code >= 500,
-                request_id=exc.request_id,
-            ) from exc
-        except anthropic.APIConnectionError as exc:
-            log.warning("llm.unreachable", error=type(exc).__name__)
-            raise LLMError(
-                "Luno couldn’t reach its language model. Try again.", retryable=True
-            ) from exc
+        except anthropic.AnthropicError as exc:
+            raise llm_error(exc, "Luno couldn’t write this answer.") from exc
 
         usage = message.usage
         yield Finished(
@@ -165,3 +146,87 @@ class ClaudeLLM:
             refused=message.stop_reason == "refusal",
             request_id=request_id,
         )
+
+    def _route(self, route: str) -> tuple[str, Effort]:
+        if route == "grade":
+            return self._settings.llm_grade_model, self._settings.llm_grade_effort
+        raise ValueError(f"No model is configured for the {route!r} route.")
+
+    async def extract[T: BaseModel](self, req: ExtractRequest[T]) -> Extracted[T]:
+        model, effort = self._route(req.route)
+        content: list[dict[str, Any]] = [document_block(s, citable=False) for s in req.documents]
+        content.append({"type": "text", "text": req.task})
+        try:
+            message = await self._client.messages.parse(
+                model=model,
+                max_tokens=req.max_tokens,
+                thinking={"type": "adaptive"},
+                output_config={"effort": effort},
+                system=[
+                    {
+                        "type": "text",
+                        "text": prompts.load(req.prompt),
+                        "cache_control": {"type": "ephemeral"},
+                    }
+                ],
+                messages=[{"role": "user", "content": content}],  # type: ignore[typeddict-item]
+                output_format=req.output,
+            )
+        except anthropic.AnthropicError as exc:
+            raise llm_error(exc, "The language model couldn’t do this.") from exc
+        except ValidationError as exc:
+            # The SDK parses before we see the stop reason: a refusal or a reply cut
+            # short by max_tokens arrives as text that isn't the requested shape.
+            log.warning("llm.unparseable_output", output=req.output.__name__)
+            raise LLMError("The language model gave no usable result.", retryable=False) from exc
+        request_id = message._request_id
+        if message.stop_reason == "refusal" or message.parsed_output is None:
+            log.warning(
+                "llm.no_structured_output", request_id=request_id, stop_reason=message.stop_reason
+            )
+            raise LLMError(
+                "The language model gave no usable result.", retryable=False, request_id=request_id
+            )
+        usage = message.usage
+        return Extracted(
+            value=message.parsed_output,
+            model=message.model,
+            usage=Usage(
+                input_tokens=usage.input_tokens,
+                output_tokens=usage.output_tokens,
+                cache_creation_input_tokens=usage.cache_creation_input_tokens or 0,
+                cache_read_input_tokens=usage.cache_read_input_tokens or 0,
+            ),
+            request_id=request_id,
+        )
+
+
+def llm_error(exc: anthropic.AnthropicError, bad_request: str) -> LLMError:
+    """An SDK error in plain words, most specific first (docs/llm.md §3). Logs the
+    request id, never the prompt."""
+    if isinstance(exc, anthropic.BadRequestError):
+        log.error("llm.bad_request", request_id=exc.request_id, status=exc.status_code)
+        return LLMError(bad_request, retryable=False, request_id=exc.request_id)
+    if isinstance(exc, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
+        log.error("llm.auth_failed", request_id=exc.request_id, status=exc.status_code)
+        return LLMError(
+            "Luno’s language model key was rejected. An administrator needs to check it.",
+            retryable=False,
+            request_id=exc.request_id,
+        )
+    if isinstance(exc, anthropic.RateLimitError):
+        log.warning("llm.rate_limited", request_id=exc.request_id)
+        return LLMError(
+            "Luno is answering a lot of questions right now. Try again in a minute.",
+            retryable=True,
+            request_id=exc.request_id,
+        )
+    if isinstance(exc, anthropic.APIStatusError):
+        log.warning("llm.api_error", request_id=exc.request_id, status=exc.status_code)
+        return LLMError(
+            "The language model had a problem. Try again.",
+            retryable=exc.status_code >= 500,
+            request_id=exc.request_id,
+        )
+    log.warning("llm.unreachable", error=type(exc).__name__)
+    return LLMError("Luno couldn’t reach its language model. Try again.", retryable=True)

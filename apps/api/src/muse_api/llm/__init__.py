@@ -4,8 +4,10 @@ Claude when a key is configured, else the extractive fallback."""
 from collections.abc import AsyncIterator
 from typing import Protocol
 
+from pydantic import BaseModel
+
 from muse_api.config import Settings
-from muse_api.llm.types import AnswerEvent, AnswerRequest
+from muse_api.llm.types import AnswerEvent, AnswerRequest, Extracted, ExtractRequest
 
 
 class LLM(Protocol):
@@ -13,6 +15,8 @@ class LLM(Protocol):
     prompt_version: str
 
     def answer(self, req: AnswerRequest) -> AsyncIterator[AnswerEvent]: ...
+
+    async def extract[T: BaseModel](self, req: ExtractRequest[T]) -> Extracted[T]: ...
 
     async def aclose(self) -> None: ...
 
