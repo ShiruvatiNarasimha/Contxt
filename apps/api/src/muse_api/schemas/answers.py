@@ -222,6 +222,8 @@ class AudienceOut(BaseModel):
     # "dm" or "channel:<id>"; pass as `audience` when asking.
     id: str
     kind: Literal["dm", "channel"]
+    # Where the channel lives, for its icon.
+    surface: Literal["web", "slack", "teams"]
     label: str
     members: int
     # People from outside the company (shared channels).
@@ -242,3 +244,15 @@ class AudienceList(BaseModel):
     audiences: list[AudienceOut]
     # People an admin can preview answers as (empty for everyone else).
     people: list[PersonOut]
+
+
+class ShareCheckIn(Input):
+    # "channel:<id>" from GET /audiences.
+    audience: str = Field(max_length=80)
+
+
+class ShareCheckOut(BaseModel):
+    ok: bool
+    # Sources some reader there can't open — a count, never which.
+    blocked: int
+    readers: int

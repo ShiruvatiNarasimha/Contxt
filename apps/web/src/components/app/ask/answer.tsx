@@ -29,22 +29,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
-import { audiences, type AudienceId } from "@/lib/demo/access"
+import { checkShare, rateAnswer } from "@/lib/answers/actions"
+import { updateMessage, type LunoMessage } from "@/lib/answers/store"
+import type { AskChoices, AudienceOption, Block, SourceCard } from "@/lib/answers/types"
 import { approve, reject, useLiveActions } from "@/lib/demo/actions-client"
 import { DONE_TEXT } from "@/lib/demo/actions"
-import type { Block, SourceCard } from "@/lib/demo/engine/types"
-import {
-  addAudit,
-  demoNow,
-  setState,
-  updateMessage,
-  useStore,
-  type LunoMessage,
-} from "@/lib/demo/store"
+import { addAudit, demoNow, setState, useStore } from "@/lib/demo/store"
 import { addDays, fmtDay, fmtTime } from "@/lib/demo/time"
 import { cn } from "@/lib/utils"
 
-import { connectorById } from "@/lib/demo/providers"
+import { connectorById, isConnectorId } from "@/lib/demo/providers"
 
 import { AppIcon, ConnectorLogo, TeamsMark } from "../common/logos"
 import { LunoMark } from "../common/person"
@@ -57,11 +51,17 @@ const enter = {
   transition: { duration: 0.25, ease: [0.2, 0.7, 0.2, 1] as const },
 }
 
-export function AudienceBadge({ label, audience }: { label: string; audience: AudienceId }) {
+export function AudienceBadge({
+  label,
+  surface,
+}: {
+  label: string
+  surface: AudienceOption["surface"]
+}) {
   const icon =
-    audience === "dm" ? (
+    surface === "web" ? (
       <LockIcon className="size-3" strokeWidth={2} />
-    ) : audience === "pellam-teams" ? (
+    ) : surface === "teams" ? (
       <TeamsMark className="size-3" />
     ) : (
       <HashIcon className="size-3" strokeWidth={2.25} />
@@ -69,15 +69,26 @@ export function AudienceBadge({ label, audience }: { label: string; audience: Au
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-rule px-2 py-0.5 font-mono text-[10px] text-ink-3">
       {icon}
-      {audience === "dm" ? label : label.replace(/^#/, "")}
+      {surface === "web" ? label : label.replace(/^#/, "")}
     </span>
   )
+}
+
+/** "48 ms", "3.2 s". */
+function duration(ms: number) {
+  return ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`
+}
+
+/** The audience option an answer was written for, or undefined for “just you”. */
+function optionFor(choices: AskChoices, audience: string) {
+  return audience === "dm" ? undefined : choices.audiences.find((a) => a.id === audience)
 }
 
 export function LunoAnswer({
   message,
   conversationId,
   audience,
+  choices,
   selected,
   onInspect,
   onFollowup,
@@ -86,11 +97,12 @@ export function LunoAnswer({
 }: {
   message: LunoMessage
   conversationId: string
-  audience: AudienceId
+  audience: string
+  choices: AskChoices
   selected: boolean
   onInspect: () => void
   onFollowup: (q: string) => void
-  onReask: (audience: AudienceId) => void
+  onReask: (audience: string) => void
   last: boolean
 }) {
   const [stepsOpen, setStepsOpen] = useState(false)
@@ -99,6 +111,20 @@ export function LunoAnswer({
   const done = message.status === "done"
   const streaming = message.status === "streaming"
   const thinking = message.status === "thinking"
+  const surface = audience === "dm" ? "web" : (optionFor(choices, audience)?.surface ?? "slack")
+
+  if (message.hidden) {
+    return (
+      <article className="flex gap-3 sm:gap-4">
+        <LunoMark size="md" className="mt-0.5" />
+        <p className="mt-1 flex items-start gap-2 rounded-md border border-rule bg-paper-sunken px-3 py-2 text-[13px] text-ink-2">
+          <LockIcon className="mt-0.5 size-3.5 shrink-0 text-ink-3" strokeWidth={2} />
+          This answer drew on something you can no longer open, so it isn’t shown. Ask again for an
+          answer from what you can open now.
+        </p>
+      </article>
+    )
+  }
 
   return (
     <article
@@ -114,7 +140,7 @@ export function LunoAnswer({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-[13px] font-semibold">Luno</span>
           {message.meta ? (
-            <AudienceBadge label={message.meta.audienceLabel} audience={audience} />
+            <AudienceBadge label={message.meta.audienceLabel} surface={surface} />
           ) : null}
           {message.meta?.preview ? (
             <span className="rounded-full bg-signal-soft px-2 py-0.5 font-mono text-[10px] text-signal">
@@ -136,9 +162,9 @@ export function LunoAnswer({
               className="inline-flex items-center gap-1.5 rounded-sm font-mono text-[11px] text-ink-3 transition-colors hover:text-ink"
             >
               <CheckIcon aria-hidden className="size-3 text-ok" strokeWidth={2.5} />
-              {message.workedMs !== undefined
-                ? `Worked for ${(message.workedMs / 1000).toFixed(1)} s · ${message.summary}`
-                : `Worked for ${(message.steps.reduce((a, s) => a + s.step.ms, 0) / 1000).toFixed(1)} s`}
+              {`Worked for ${duration(
+                message.workedMs ?? message.steps.reduce((a, s) => a + s.step.ms, 0),
+              )}${message.workedMs !== undefined && message.summary ? ` · ${message.summary}` : ""}`}
               <ChevronDownIcon
                 aria-hidden
                 className={cn("size-3 transition-transform", stepsOpen && "rotate-180")}
@@ -240,6 +266,10 @@ export function LunoAnswer({
           </p>
         ) : null}
 
+        {done && message.note && !message.missing?.length ? (
+          <p className="mt-3 font-mono text-[11px] leading-relaxed text-ink-3">{message.note}</p>
+        ) : null}
+
         {done ? (
           <NextSteps
             message={message}
@@ -286,6 +316,7 @@ export function LunoAnswer({
             message={message}
             conversationId={conversationId}
             audience={audience}
+            choices={choices}
             onInspect={onInspect}
             onReask={onReask}
           />
@@ -326,14 +357,15 @@ function NextSteps({
   onPrivate,
 }: {
   message: LunoMessage
-  audience: AudienceId
+  audience: string
   base: string
   onPrivate: () => void
 }) {
-  const missing = (message.missing ?? []).filter((id) => connectorById[id])
+  const missing = (message.missing ?? []).filter(isConnectorId)
   const channel = audience !== "dm" && message.abstained && !message.meta?.preview
   if (!missing.length && !channel) return null
-  const label = audience === "dm" ? "" : audiences[audience].label
+  const label = (message.meta?.audienceLabel ?? "").split(" · ")[0]
+  const members = message.meta?.readers.length ?? 0
   return (
     <div className="mt-4 rounded-lg border border-rule bg-paper-raised p-3.5">
       {missing.length ? (
@@ -366,8 +398,7 @@ function NextSteps({
           )}
         >
           <p className="min-w-0 flex-1 text-xs text-ink-3">
-            Answers in {label} only use what all {audiences[audience].members.length} people there
-            can open.
+            Answers in {label} only use what all {members} people there can open.
           </p>
           <button
             type="button"
@@ -625,49 +656,42 @@ function ActionCard({ message, preview }: { message: LunoMessage; preview: boole
   )
 }
 
-const SHARE_TARGETS: AudienceId[] = ["launch-atlas", "deal-acme", "leadership", "pellam-teams"]
-
 function Footer({
   message,
   conversationId,
   audience,
+  choices,
   onInspect,
   onReask,
 }: {
   message: LunoMessage
   conversationId: string
-  audience: AudienceId
+  audience: string
+  choices: AskChoices
   onInspect: () => void
-  onReask: (audience: AudienceId) => void
+  onReask: (audience: string) => void
 }) {
+  const { workspace } = useAppSession()
   const verified = useStore((s) => s.verified)
   const isVerified = verified.some((v) => v.id === `v-${message.id}`)
   const [copied, setCopied] = useState(false)
+  const targets = choices.audiences.filter((a) => a.kind === "channel" && a.id !== audience)
 
   const rate = (feedback: "up" | "down") => {
-    updateMessage(conversationId, message.id, (m) => ({
-      ...m,
-      feedback: m.feedback === feedback ? undefined : feedback,
-    }))
-    if (message.feedback !== feedback) {
-      toast(
-        feedback === "up"
-          ? "Thanks — marked helpful"
-          : "Thanks — we’ll show this to the source owners",
-        {
-          description:
-            feedback === "down"
-              ? "A correction task goes to whoever owns the cited sources."
-              : undefined,
-        },
-      )
+    if (message.feedback === feedback) return
+    updateMessage(conversationId, message.id, (m) => ({ ...m, feedback }))
+    if (message.answerId) {
+      void rateAnswer({ slug: workspace.slug, answerId: message.answerId, rating: feedback })
     }
+    toast(feedback === "up" ? "Thanks — marked helpful" : "Thanks — marked not helpful")
   }
 
+  const asText = () =>
+    `${blocksToText(message.blocks)}\n\n${message.sources.map((s) => `[${s.n}] ${s.title} — ${s.url}`).join("\n")}`
+
   const copy = async () => {
-    const text = `${blocksToText(message.blocks)}\n\n${message.sources.map((s) => `[${s.n}] ${s.title} — ${s.url}`).join("\n")}`
     try {
-      await navigator.clipboard.writeText(text)
+      await navigator.clipboard.writeText(asText())
     } catch {
       // Clipboard can be blocked; the button still confirms.
     }
@@ -704,29 +728,31 @@ function Footer({
     })
   }
 
-  const share = async (target: AudienceId) => {
-    const res = await fetch("/api/share-check", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ sources: message.sources.map((s) => s.id), audience: target }),
+  const share = async (target: AudienceOption) => {
+    if (!message.answerId) return
+    const check = await checkShare({
+      slug: workspace.slug,
+      answerId: message.answerId,
+      audience: target.id,
     })
-    const check = (await res.json()) as { ok: boolean; blocked: number; readers: number }
-    const label = target === "dm" ? "you" : audiences[target as Exclude<AudienceId, "dm">].label
+    if ("error" in check) {
+      toast.error(check.error)
+      return
+    }
+    const label = target.label
     if (check.ok) {
-      addAudit({
-        actor: "tom",
-        verb: "shared",
-        object: `an answer to ${label}`,
-        category: "action",
-        detail: `${check.readers} readers · every source open to all`,
-      })
-      toast.success(`Shared to ${label}`, {
-        description: `Every source is open to all ${check.readers} people there.`,
+      try {
+        await navigator.clipboard.writeText(asText())
+      } catch {
+        // Clipboard can be blocked; the check still stands.
+      }
+      toast.success(`Safe to share in ${label}`, {
+        description: `Every source is open to all ${check.readers} people there. The answer and its sources are copied — paste them there.`,
       })
     } else {
-      toast(`Not shared to ${label}`, {
+      toast(`Not everyone in ${label} can open this`, {
         description: `${check.blocked} of the sources aren’t open to everyone there. Ask in ${label} to get an answer they can all see.`,
-        action: { label: `Ask in ${label}`, onClick: () => onReask(target) },
+        action: { label: `Ask in ${label}`, onClick: () => onReask(target.id) },
       })
     }
   }
@@ -778,7 +804,7 @@ function Footer({
           {isVerified || message.verified ? "Verified" : "Verify"}
         </button>
       ) : null}
-      {!message.abstained && !message.meta?.preview ? (
+      {!message.abstained && !message.meta?.preview && targets.length && message.answerId ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -794,24 +820,21 @@ function Footer({
               Luno checks every source is open to everyone there first.
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {SHARE_TARGETS.filter((t) => t !== audience).map((t) => {
-              const a = audiences[t as Exclude<AudienceId, "dm">]
-              return (
-                <DropdownMenuItem
-                  key={t}
-                  onSelect={() => void share(t)}
-                  className="gap-2 text-[13px]"
-                >
-                  {a.surface === "teams" ? (
-                    <TeamsMark className="size-3.5" />
-                  ) : (
-                    <HashIcon className="size-3.5 text-ink-3" strokeWidth={2.25} />
-                  )}
-                  <span className="flex-1 truncate">{a.label.replace(/^#/, "")}</span>
-                  <span className="font-mono text-[10px] text-ink-3">{a.members.length}</span>
-                </DropdownMenuItem>
-              )
-            })}
+            {targets.map((a) => (
+              <DropdownMenuItem
+                key={a.id}
+                onSelect={() => void share(a)}
+                className="gap-2 text-[13px]"
+              >
+                {a.surface === "teams" ? (
+                  <TeamsMark className="size-3.5" />
+                ) : (
+                  <HashIcon className="size-3.5 text-ink-3" strokeWidth={2.25} />
+                )}
+                <span className="flex-1 truncate">{a.label.replace(/^#/, "")}</span>
+                <span className="font-mono text-[10px] text-ink-3">{a.members}</span>
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}

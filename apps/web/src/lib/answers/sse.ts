@@ -1,11 +1,7 @@
-// Server-sent events, both directions: `encodeEvent` on the route handler, and a
-// parser that tolerates chunks split anywhere (mid-line, mid-event, mid-character is
-// handled by the TextDecoder upstream) on the client.
+// Server-sent events from the answer stream: a parser that tolerates chunks split
+// anywhere (mid-line, mid-event; mid-character is the TextDecoder’s job) and skips
+// keep-alive comments.
 import type { AnswerEvent } from "./types"
-
-export function encodeEvent(event: AnswerEvent) {
-  return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`
-}
 
 export function createParser(onEvent: (event: AnswerEvent) => void) {
   let buffer = ""

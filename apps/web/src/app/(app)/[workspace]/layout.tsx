@@ -17,6 +17,7 @@ import { isConnectorId, type ConnectorId } from "@/lib/demo/providers"
 import { peopleFor } from "@/lib/demo/session"
 import {
   getConnections,
+  getConversations,
   getMe,
   getMembers,
   getWorkspace,
@@ -51,9 +52,10 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   // Not a member (or no such workspace): continue to one they do belong to.
   if (!workspace) redirect("/auth/continue")
 
-  const [members, tools, store] = await Promise.all([
+  const [members, tools, conversations, store] = await Promise.all([
     getMembers(slug),
     getConnections(slug),
+    getConversations(slug),
     cookies(),
   ])
   const sidebarOpen = store.get("sidebar_state")?.value !== "false"
@@ -76,6 +78,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
         connections,
         connected: Object.keys(connections) as ConnectorId[],
         available: tools.available.filter(isConnectorId),
+        conversations: conversations.slice(0, 20).map((c) => ({ id: c.id, title: c.title })),
         base: `/${workspace.slug}`,
       }}
     >

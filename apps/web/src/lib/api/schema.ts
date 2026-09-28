@@ -227,6 +227,27 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/v1/workspaces/{slug}/answers/{answer_id}/share-check": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Share Check
+     * @description Before an answer is shown somewhere new: is every source open to everyone
+     *     there? Counts only.
+     */
+    post: operations["share_check_v1_workspaces__slug__answers__answer_id__share_check_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/v1/workspaces/{slug}/ask": {
     parameters: {
       query?: never
@@ -665,6 +686,11 @@ export interface components {
       label: string
       /** Members */
       members: number
+      /**
+       * Surface
+       * @enum {string}
+       */
+      surface: "web" | "slack" | "teams"
     }
     /**
      * AuthConfig
@@ -1174,6 +1200,20 @@ export interface components {
       /** Token */
       token: string
       user: components["schemas"]["UserOut"]
+    }
+    /** ShareCheckIn */
+    ShareCheckIn: {
+      /** Audience */
+      audience: string
+    }
+    /** ShareCheckOut */
+    ShareCheckOut: {
+      /** Blocked */
+      blocked: number
+      /** Ok */
+      ok: boolean
+      /** Readers */
+      readers: number
     }
     /** SourceCardOut */
     SourceCardOut: {
@@ -1874,6 +1914,42 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["FeedbackOut"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  share_check_v1_workspaces__slug__answers__answer_id__share_check_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        answer_id: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ShareCheckIn"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ShareCheckOut"]
         }
       }
       /** @description Validation Error */

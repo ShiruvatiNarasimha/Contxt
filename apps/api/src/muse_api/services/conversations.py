@@ -13,6 +13,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from muse_api.answers.readers import resolve as resolve_readers
 from muse_api.models import (
     Answer,
     AnswerFeedback,
@@ -200,3 +201,51 @@ async def people_for_preview(session: AsyncSession, user_id: uuid.UUID) -> list[
                 )
             ).scalars()
         )
+
+
+@dataclass(frozen=True)
+class ShareCheck:
+    ok: bool
+    # How many of the answer's sources some reader there can't open (never which).
+    blocked: int
+    readers: int
+
+
+async def share_check(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    user_name: str,
+    answer_id: uuid.UUID,
+    audience: str,
+    is_admin: bool,
+) -> ShareCheck:
+    """Could this answer be shown to everyone in `audience`? Only if every source it
+    drew on is open to all of them (the audience rule applies to new readers too).
+    Counts only: nothing about which source or which person is the obstacle."""
+    async with session.begin():
+        answer = await session.get(Answer, answer_id)
+        if answer is None or answer.user_id != user_id:
+            raise HTTPException(404, "That answer doesn’t exist.")
+        readers = await resolve_readers(
+            session,
+            user_id=user_id,
+            user_name=user_name,
+            audience=audience,
+            preview_as=None,
+            is_admin=is_admin,
+        )
+        blocked = (
+            await session.execute(
+                select(func.count())
+                .select_from(AnswerSource)
+                .outerjoin(Document, Document.id == AnswerSource.document_id)
+                .where(
+                    AnswerSource.answer_id == answer_id,
+                    Document.id.is_(None)
+                    | Document.deleted_at.is_not(None)
+                    | ~readers.audience.filter(Document.acl),
+                )
+            )
+        ).scalar_one()
+    return ShareCheck(ok=blocked == 0, blocked=int(blocked), readers=len(readers.views))

@@ -124,7 +124,7 @@ def claude(handler: Any, **settings: Any) -> ClaudeLLM:
         max_retries=0,
         http_client=DefaultAsyncHttpxClient(transport=httpx2.MockTransport(handler)),
     )
-    return ClaudeLLM(Settings(env="test", _env_file=None, **settings), client=client)  # type: ignore[call-arg]
+    return ClaudeLLM(Settings(env="test", _env_file=None, **settings), client=client)
 
 
 async def collect(llm: ClaudeLLM) -> list[Any]:

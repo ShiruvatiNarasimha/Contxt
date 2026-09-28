@@ -17,7 +17,7 @@ const sizeClass = {
   xl: "size-14 rounded-lg text-lg",
 }
 
-export type AvatarPerson = { name: string; initials: string; tone: Tone; company?: string }
+export type AvatarPerson = { name: string; initials: string; tone: Tone; company?: string | null }
 
 /** Initials on a muted tone. People from outside the company get a hairline ring. */
 export function Avatar({

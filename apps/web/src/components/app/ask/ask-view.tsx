@@ -7,12 +7,20 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 import { useFollow } from "@/components/marketing/demos/use-follow"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
-import { canPostTo, type AudienceId } from "@/lib/demo/access"
-import { ask, stop } from "@/lib/demo/ask-client"
-import type { PersonId } from "@/lib/demo/people"
+import { ask, stop } from "@/lib/answers/client"
+import { conversationFrom } from "@/lib/answers/convert"
+import {
+  getConversation,
+  putConversation,
+  useConversation,
+  type Conversation,
+  type LunoMessage,
+} from "@/lib/answers/store"
+import type { AskChoices } from "@/lib/answers/types"
+import type { Schemas } from "@/lib/api/types"
 import type { AppId } from "@/lib/demo/providers"
-import { useStore, type LunoMessage } from "@/lib/demo/store"
 import { fmtTime } from "@/lib/demo/time"
+import { avatarFor } from "@/lib/people"
 import { cn } from "@/lib/utils"
 
 import { AppIcon } from "../common/logos"
@@ -57,25 +65,50 @@ function useHydrated() {
   )
 }
 
+const GENERAL_SUGGESTIONS: { q: string; apps: AppId[]; note: string }[] = [
+  { q: "What should I focus on today?", apps: [], note: "From what changed since yesterday" },
+  { q: "What did we decide this week?", apps: [], note: "Decisions, with who made them" },
+  { q: "What changed since Monday?", apps: [], note: "A catch-up" },
+  { q: "Who knows the most about our billing?", apps: [], note: "Find the expert" },
+]
+
 export function AskView({
   conversationId,
+  initial = null,
+  choices,
   initialQuestion,
   initialViewAs = null,
 }: {
   conversationId?: string
+  /** The conversation as the server has it (for a conversation’s own page). */
+  initial?: Schemas["ConversationOut"] | null
+  choices: AskChoices
   initialQuestion?: string
-  initialViewAs?: PersonId | null
+  initialViewAs?: string | null
 }) {
-  const { base, people, connected } = useAppSession()
+  const { base, connected, workspace, user } = useAppSession()
   const router = useRouter()
   const hydrated = useHydrated()
-  const conversations = useStore((s) => s.conversations)
-  const conversation = conversations.find((c) => c.id === conversationId) ?? null
+  // A conversation started on this page has a local key until its server id is known.
+  const [localId, setLocalId] = useState<string | null>(null)
+  const activeId = conversationId ?? localId
+  const live = useConversation(activeId)
+  const [loaded] = useState<Conversation | null>(() =>
+    initial ? conversationFrom(initial, workspace.timezone) : null,
+  )
+  const conversation = live ?? loaded
+  // A conversation loaded from the server joins the live ones, so feedback and
+  // follow-ups update it in place.
+  useEffect(() => {
+    if (loaded && !getConversation(loaded.id)) putConversation(loaded)
+  }, [loaded])
 
-  const [audienceChoice, setAudienceChoice] = useState<AudienceId | null>(null)
-  const [viewAsChoice, setViewAsChoice] = useState<PersonId | null | undefined>(undefined)
+  const [audienceChoice, setAudienceChoice] = useState<string | null>(null)
+  const [viewAsChoice, setViewAsChoice] = useState<string | null | undefined>(undefined)
   const audience = audienceChoice ?? conversation?.audience ?? "dm"
   const viewAs = viewAsChoice === undefined ? (conversation?.viewAs ?? null) : viewAsChoice
+  const previewed = viewAs ? (choices.people.find((p) => p.id === viewAs) ?? null) : null
+  const me = avatarFor(user)
   const [draft, setDraft] = useState("")
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [inspectorOpen, setInspectorOpen] = useState(true)
@@ -98,16 +131,32 @@ export function AskView({
     : ""
   const follow = useFollow(paneRef, followKey)
 
-  const submit = (question: string, over?: { audience?: AudienceId; viewAs?: PersonId | null }) => {
+  const onConversation = (id: string) => {
+    // The new conversation now has its server id: show it at its own URL, and list it.
+    setLocalId(id)
+    router.replace(`${base}/ask/${id}`)
+  }
+
+  const submit = (question: string, over?: { audience?: string; viewAs?: string | null }) => {
     const q = question.trim()
     if (!q) return
     const nextAudience = over?.audience ?? audience
     const nextViewAs = over?.viewAs !== undefined ? over.viewAs : viewAs
-    const result = ask({ conversationId, question: q, audience: nextAudience, viewAs: nextViewAs })
+    if (conversation && !getConversation(conversation.id)) putConversation(conversation)
+    const continuing = conversation && !conversation.id.startsWith("new_")
+    const result = ask({
+      slug: workspace.slug,
+      timeZone: workspace.timezone,
+      conversationId: continuing ? conversation.id : undefined,
+      question: q,
+      audience: nextAudience,
+      viewAs: nextViewAs,
+      onConversation: continuing ? undefined : onConversation,
+    })
     setDraft("")
     setSelectedId(result.messageId)
     follow.reset()
-    if (!conversationId) router.replace(`${base}/ask/${result.conversationId}`)
+    if (!continuing) setLocalId(result.conversationId)
   }
 
   // A question handed over in the URL (from Home, the command menu or onboarding) is asked once.
@@ -115,9 +164,19 @@ export function AskView({
   useEffect(() => {
     if (asked.current || conversationId || !initialQuestion) return
     asked.current = true
-    const result = ask({ question: initialQuestion, audience: "dm", viewAs: initialViewAs })
-    router.replace(`${base}/ask/${result.conversationId}`)
-  }, [conversationId, initialQuestion, initialViewAs, base, router])
+    const result = ask({
+      slug: workspace.slug,
+      timeZone: workspace.timezone,
+      question: initialQuestion,
+      audience: "dm",
+      viewAs: initialViewAs,
+      onConversation: (id) => {
+        setLocalId(id)
+        router.replace(`${base}/ask/${id}`)
+      },
+    })
+    setLocalId(result.conversationId)
+  }, [conversationId, initialQuestion, initialViewAs, base, router, workspace])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -143,9 +202,10 @@ export function AskView({
     else setSheetOpen(true)
   }
 
-  const changeViewAs = (p: PersonId | null) => {
+  const changeViewAs = (p: string | null) => {
     setViewAsChoice(p)
-    if (!canPostTo(audience, p ?? "tom")) setAudienceChoice("dm")
+    // Previews answer privately.
+    if (p) setAudienceChoice("dm")
   }
 
   const composer = (large: boolean) => (
@@ -158,9 +218,13 @@ export function AskView({
       onStop={() => latest && stop(latest.id)}
       streaming={streaming}
       audience={audience}
-      onAudience={setAudienceChoice}
+      onAudience={(a) => {
+        setAudienceChoice(a)
+        if (a !== "dm") setViewAsChoice(null)
+      }}
       viewAs={viewAs}
       onViewAs={changeViewAs}
+      choices={choices}
     />
   )
 
@@ -171,14 +235,14 @@ export function AskView({
       <MotionConfig reducedMotion="user">
         <div className="flex h-[calc(100dvh-3rem)] min-h-0">
           <div className="flex min-w-0 flex-1 flex-col">
-            {viewAs ? (
+            {viewAs && previewed ? (
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-signal/20 bg-signal-soft/60 px-4 py-2 text-[13px]">
                 <span className="flex min-w-0 items-center gap-2 text-ink">
                   <EyeIcon className="size-3.5 shrink-0 text-signal" strokeWidth={2} />
                   <span className="truncate">
-                    Previewing as <strong className="font-semibold">{people[viewAs].name}</strong> ·{" "}
-                    {people[viewAs].role}. Answers use only what {people[viewAs].name.split(" ")[0]}{" "}
-                    can open.
+                    Previewing as <strong className="font-semibold">{previewed?.name}</strong>
+                    {previewed?.title ? ` · ${previewed.title}` : ""}. Answers use only what{" "}
+                    {previewed?.name.split(" ")[0]} can open — and never more than you can.
                   </span>
                 </span>
                 <button
@@ -240,7 +304,7 @@ export function AskView({
                             i > 0 && "border-t border-rule pt-10",
                           )}
                         >
-                          <Avatar person={people.tom} size="md" className="mt-0.5" />
+                          <Avatar person={me} size="md" className="mt-0.5" />
                           <div className="min-w-0">
                             <p className="font-mono text-[11px] text-ink-3 tabular-nums">
                               You · {fmtTime(msg.at)}
@@ -255,7 +319,8 @@ export function AskView({
                           key={msg.id}
                           message={msg}
                           conversationId={conversation!.id}
-                          audience={conversation!.audience}
+                          audience={msg.meta?.audience ?? conversation!.audience}
+                          choices={choices}
                           selected={selected?.id === msg.id && lunoMessages.length > 1}
                           last={msg.id === latest?.id}
                           onInspect={() => inspect(msg.id)}
@@ -276,9 +341,10 @@ export function AskView({
             ) : missing ? (
               <div className="flex flex-1 items-center justify-center p-8 text-center">
                 <div>
-                  <p className="font-serif text-2xl">This conversation isn’t on this device</p>
+                  <p className="font-serif text-2xl">This conversation isn’t here</p>
                   <p className="mt-2 text-[13px] text-ink-3">
-                    Conversations in the prototype are kept in your browser.
+                    It was deleted, or it belongs to someone else. Conversations are private to
+                    whoever asked.
                   </p>
                   <button
                     type="button"
@@ -293,6 +359,8 @@ export function AskView({
               <EmptyState
                 composer={composer(true)}
                 connectedCount={connected.length}
+                sample={workspace.sampleData}
+                choices={choices}
                 onAsk={(q, over) => {
                   if (over?.viewAs !== undefined) setViewAsChoice(over.viewAs)
                   if (over?.audience) setAudienceChoice(over.audience)
@@ -326,12 +394,45 @@ export function AskView({
 function EmptyState({
   composer,
   connectedCount,
+  sample,
+  choices,
   onAsk,
 }: {
   composer: React.ReactNode
   connectedCount: number
-  onAsk: (q: string, over?: { audience?: AudienceId; viewAs?: PersonId | null }) => void
+  sample: boolean
+  choices: AskChoices
+  onAsk: (q: string, over?: { audience?: string; viewAs?: string | null }) => void
 }) {
+  const suggestions = sample ? SUGGESTIONS : GENERAL_SUGGESTIONS
+  const intern = choices.people.find((p) => p.name === "Sam Ortiz")
+  const launch = choices.audiences.find((a) => a.label === "#launch-atlas")
+  const pellam = choices.audiences.find((a) => a.surface === "teams" && a.external > 0)
+  const rules = sample
+    ? [
+        intern
+          ? {
+              label: "Salaries, as the support intern",
+              q: "What’s the salary band for senior engineers?",
+              over: { viewAs: intern.id, audience: "dm" },
+            }
+          : null,
+        launch
+          ? {
+              label: "Atlas, answered in #launch-atlas",
+              q: "Why did Atlas slip to Oct 14?",
+              over: { audience: launch.id, viewAs: null },
+            }
+          : null,
+        pellam
+          ? {
+              label: "Pellam, in the shared Teams channel",
+              q: "What does Pellam need before rollout?",
+              over: { audience: pellam.id, viewAs: null },
+            }
+          : null,
+      ].filter((r) => r !== null)
+    : []
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[760px] flex-col px-5 pt-[8vh] pb-16 sm:px-8">
@@ -350,7 +451,7 @@ function EmptyState({
           Try one
         </p>
         <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {SUGGESTIONS.map((s) => (
+          {suggestions.map((s) => (
             <li key={s.q}>
               <button
                 type="button"
@@ -371,48 +472,27 @@ function EmptyState({
           ))}
         </ul>
 
-        <div className="mt-8 rounded-lg border border-rule bg-paper p-4">
-          <p className="text-[13px] font-medium">See the permission rule at work</p>
-          <p className="mt-1 text-[13px] leading-relaxed text-ink-3">
-            Ask the same thing as someone else, or where more people will read it. Luno only uses
-            what every reader can open.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                onAsk("What’s the salary band for senior engineers?", {
-                  viewAs: "sam",
-                  audience: "dm",
-                })
-              }
-              className="inline-flex h-8 items-center rounded-md border border-rule-strong bg-paper-raised px-3 text-[13px] hover:border-ink-3"
-            >
-              Salaries, as the support intern
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                onAsk("Why did Atlas slip to Oct 14?", { audience: "launch-atlas", viewAs: null })
-              }
-              className="inline-flex h-8 items-center rounded-md border border-rule-strong bg-paper-raised px-3 text-[13px] hover:border-ink-3"
-            >
-              Atlas, answered in #launch-atlas
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                onAsk("What does Pellam need before rollout?", {
-                  audience: "pellam-teams",
-                  viewAs: null,
-                })
-              }
-              className="inline-flex h-8 items-center rounded-md border border-rule-strong bg-paper-raised px-3 text-[13px] hover:border-ink-3"
-            >
-              Pellam, in the shared Teams channel
-            </button>
+        {rules.length ? (
+          <div className="mt-8 rounded-lg border border-rule bg-paper p-4">
+            <p className="text-[13px] font-medium">See the permission rule at work</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-ink-3">
+              Ask the same thing as someone else, or where more people will read it. Luno only uses
+              what every reader can open.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {rules.map((r) => (
+                <button
+                  key={r.label}
+                  type="button"
+                  onClick={() => onAsk(r.q, r.over)}
+                  className="inline-flex h-8 items-center rounded-md border border-rule-strong bg-paper-raised px-3 text-[13px] hover:border-ink-3"
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
     </div>
   )

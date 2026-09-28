@@ -34,7 +34,7 @@ class ExtractiveLLM:
         return None
 
     async def answer(self, req: AnswerRequest) -> AsyncIterator[AnswerEvent]:
-        yield TextDelta("Here are the most relevant passages from what you can open:\n\n")
+        yield TextDelta(f"Here are the most relevant passages from what {req.reader} can open:\n\n")
         for i, source in enumerate(req.sources[:MAX_PASSAGES]):
             quote = lead(source.text)
             yield TextDelta(f"- **{source.title}**: {quote}")

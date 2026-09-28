@@ -43,6 +43,8 @@ export type AppSession = {
   connected: ConnectorId[]
   /** Tools this workspace can connect now (sample content, or set up on this deployment). */
   available: ConnectorId[]
+  /** The person’s recent conversations here, newest first. */
+  conversations: { id: string; title: string }[]
   base: string
 }
 

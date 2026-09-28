@@ -1,4 +1,5 @@
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import StreamingResponse
@@ -20,11 +21,21 @@ from muse_api.schemas.answers import (
     FeedbackIn,
     FeedbackOut,
     PersonOut,
+    ShareCheckIn,
+    ShareCheckOut,
     TurnOut,
 )
 from muse_api.services import conversations
 
 router = APIRouter(prefix="/v1/workspaces/{slug}", tags=["answers"])
+
+
+def surface_of(provider: str, source: str | None) -> Literal["web", "slack", "teams"]:
+    """Where a channel lives. The sample company says so in the channel's source."""
+    hint = f"{provider} {source or ''}".lower()
+    if "teams" in hint or "microsoft" in hint:
+        return "teams"
+    return "slack" if "slack" in hint or provider == "sample" else "web"
 
 
 @router.post(
@@ -139,6 +150,27 @@ async def rate_answer(
     return FeedbackOut(rating=data.rating, note=data.note)
 
 
+@router.post("/answers/{answer_id}/share-check")
+async def share_check(
+    answer_id: uuid.UUID,
+    data: ShareCheckIn,
+    access: CurrentWorkspace,
+    auth: CurrentUser,
+    session: SessionDep,
+) -> ShareCheckOut:
+    """Before an answer is shown somewhere new: is every source open to everyone
+    there? Counts only."""
+    check = await conversations.share_check(
+        session,
+        user_id=auth.user_id,
+        user_name=auth.name,
+        answer_id=answer_id,
+        audience=data.audience,
+        is_admin=access.is_admin,
+    )
+    return ShareCheckOut(ok=check.ok, blocked=check.blocked, readers=check.readers)
+
+
 @router.get("/audiences")
 async def list_audiences(
     access: CurrentWorkspace, auth: CurrentUser, session: SessionDep
@@ -151,11 +183,12 @@ async def list_audiences(
     )
     return AudienceList(
         audiences=[
-            AudienceOut(id="dm", kind="dm", label="Just you", members=1, external=0),
+            AudienceOut(id="dm", kind="dm", surface="web", label="Just you", members=1, external=0),
             *[
                 AudienceOut(
                     id=f"channel:{c.principal.id}",
                     kind="channel",
+                    surface=surface_of(c.principal.provider, c.principal.source),
                     label=c.principal.display_name,
                     members=c.members,
                     external=c.external,

@@ -43,6 +43,7 @@ import { useLiveActions } from "@/lib/demo/actions-client"
 import { conflicts } from "@/lib/demo/knowledge"
 import { signOut } from "@/lib/auth/actions"
 import { avatarFor } from "@/lib/people"
+import { useRecentConversations } from "@/lib/answers/recent"
 import { setState, useStore } from "@/lib/demo/store"
 import { cn } from "@/lib/utils"
 
@@ -52,10 +53,11 @@ import { useAppSession } from "./session-context"
 import { ShortcutsDialog } from "./shortcuts"
 
 export function AppSidebar() {
-  const { base } = useAppSession()
+  const session = useAppSession()
+  const { base } = session
   const pathname = usePathname()
   const { setOpenMobile } = useSidebar()
-  const conversations = useStore((s) => s.conversations)
+  const conversations = useRecentConversations(session.conversations)
   const actions = useLiveActions()
   const conflictState = useStore((s) => s.conflicts)
 

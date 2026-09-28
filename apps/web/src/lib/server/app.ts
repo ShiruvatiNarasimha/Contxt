@@ -116,3 +116,49 @@ export const getExclusions = cache(async (slug: string): Promise<ApiExclusion[]>
   if (!data) throw new Error(`GET /v1/workspaces/{slug}/exclusions failed with ${response.status}`)
   return data.exclusions
 })
+
+export type ApiConversationSummary = Schemas["ConversationSummaryOut"]
+
+/** The signed-in person’s conversations here, most recent first. */
+export const getConversations = cache(async (slug: string): Promise<ApiConversationSummary[]> => {
+  const next = `/${slug}/ask`
+  const { api } = await requireApi(next)
+  const { data, response } = await api.GET("/v1/workspaces/{slug}/conversations", {
+    params: { path: { slug } },
+  })
+  if (response.status === 401) sessionEnded(next)
+  if (!data) throw new Error(`GET conversations failed with ${response.status}`)
+  return data.conversations
+})
+
+export type ApiConversation = Schemas["ConversationOut"]
+
+/** One of the signed-in person’s conversations, or null if it isn’t theirs (or gone). */
+export const getConversation = cache(
+  async (slug: string, id: string): Promise<ApiConversation | null> => {
+    const next = `/${slug}/ask/${id}`
+    const { api } = await requireApi(next)
+    const { data, response } = await api.GET(
+      "/v1/workspaces/{slug}/conversations/{conversation_id}",
+      { params: { path: { slug, conversation_id: id } } },
+    )
+    if (response.status === 401) sessionEnded(next)
+    if (response.status === 404 || response.status === 422) return null
+    if (!data) throw new Error(`GET conversation failed with ${response.status}`)
+    return data
+  },
+)
+
+export type ApiAudiences = Schemas["AudienceList"]
+
+/** Who answers can be for (channels the person is in), and people admins can preview as. */
+export const getAudiences = cache(async (slug: string): Promise<ApiAudiences> => {
+  const next = `/${slug}/ask`
+  const { api } = await requireApi(next)
+  const { data, response } = await api.GET("/v1/workspaces/{slug}/audiences", {
+    params: { path: { slug } },
+  })
+  if (response.status === 401) sessionEnded(next)
+  if (!data) throw new Error(`GET audiences failed with ${response.status}`)
+  return data
+})

@@ -39,6 +39,8 @@ class AnswerRequest:
     history: list[Turn] = field(default_factory=list)
     # Who will read the answer, when it isn't only the asker.
     audience_note: str | None = None
+    # Who the answer is for, as a lead-in names them: "you", "Sam", "everyone here".
+    reader: str = "you"
 
 
 @dataclass(frozen=True)

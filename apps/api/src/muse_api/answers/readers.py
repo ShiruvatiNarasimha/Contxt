@@ -58,6 +58,8 @@ class Readers:
     preview_identity_id: uuid.UUID | None = None
     # What the model is told about who will read the answer.
     note: str | None = None
+    # Who the answer is for, in a lead-in: "you", "Sam", "everyone here".
+    whom: str = "you"
 
     @property
     def preview(self) -> bool:
@@ -107,6 +109,7 @@ async def resolve(
             views=[view],
             label=f"As {person.display_name}",
             preview_identity_id=person.id,
+            whom=person.display_name.split(" ")[0],
         )
 
     if audience == "dm":
@@ -149,6 +152,7 @@ async def resolve(
         views=[reader_view(str(m.id), m.display_name, m.company) for m in members],
         label=label,
         note=note,
+        whom="everyone here",
     )
 
 

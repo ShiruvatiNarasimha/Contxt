@@ -3,7 +3,7 @@
 import { ExternalLinkIcon, LockIcon } from "lucide-react"
 
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
-import type { SourceCard } from "@/lib/demo/engine/types"
+import type { SourceCard } from "@/lib/answers/types"
 import { appName } from "@/lib/demo/providers"
 import { fmtDate } from "@/lib/demo/time"
 

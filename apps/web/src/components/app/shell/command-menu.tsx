@@ -22,7 +22,8 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { entities } from "@/lib/demo/knowledge"
 import { connectors } from "@/lib/demo/providers"
-import { setState, useStore } from "@/lib/demo/store"
+import { useRecentConversations } from "@/lib/answers/recent"
+import { setState } from "@/lib/demo/store"
 
 import { ConnectorLogo } from "../common/logos"
 import { LunoMark } from "../common/person"
@@ -37,11 +38,12 @@ const SUGGESTED = [
 ]
 
 export function CommandMenu() {
-  const { base } = useAppSession()
+  const session = useAppSession()
+  const { base } = session
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
-  const conversations = useStore((s) => s.conversations)
+  const conversations = useRecentConversations(session.conversations)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

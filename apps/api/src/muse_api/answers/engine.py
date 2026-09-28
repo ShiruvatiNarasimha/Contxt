@@ -495,6 +495,7 @@ async def _answer(
             workspace_name=workspace.name,
             history=p.history,
             audience_note=readers.note,
+            reader=readers.whom,
         )
         async for ev in llm.answer(request):
             if isinstance(ev, TextDelta):

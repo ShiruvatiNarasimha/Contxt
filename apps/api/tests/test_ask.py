@@ -205,6 +205,7 @@ async def test_in_a_channel_only_what_every_member_can_open_is_used(
         "why": "15 of 18 readers can’t open it",
     } in excluded
     assert "18 people" in (llm.requests[0].audience_note or "")
+    assert llm.requests[0].reader == "everyone here"
 
 
 async def test_nobody_answers_in_a_channel_they_are_not_in(
@@ -256,6 +257,9 @@ async def test_admins_preview_as_someone_and_see_only_what_both_can_open(
     assert "#deal-acme · SSO pricing" not in titles(events)
     whys = {e["title"]: e["why"] for e in first(events, "done")["access"]["excluded"]}
     assert whys["#deal-acme · SSO pricing"] == "Sam Ortiz can’t open it"
+    # The model answers as it would for Sam.
+    assert llm.requests[0].reader == "Sam"
+    assert llm.requests[0].audience_note is None
 
     # Previewing is for admins.
     sam = await join(client, halcyon, "sam@halcyon.io", "Sam Ortiz")
@@ -456,3 +460,31 @@ async def test_stopping_an_answer_closes_the_model_call_and_keeps_what_streamed(
         await session.refresh(answer)
     assert answer.status == AnswerStatus.stopped
     assert answer.text
+
+
+async def test_sharing_checks_every_source_against_the_new_readers(
+    halcyon: Halcyon, client: AsyncClient, session: AsyncSession, runtime: Runtime, llm: FakeLLM
+) -> None:
+    await synced(client, session, runtime, halcyon, "slack")
+    events = await ask(
+        client, halcyon, halcyon.owner, "What did we agree on SSO pricing with Acme?"
+    )
+    answer_id = first(events, "meta")["answerId"]
+    audiences = (
+        await client.get(f"/v1/workspaces/{halcyon.slug}/audiences", headers=halcyon.owner.headers)
+    ).json()["audiences"]
+    launch = next(a for a in audiences if a["label"] == "#launch-atlas")
+    assert launch["surface"] == "slack"
+
+    url = f"/v1/workspaces/{halcyon.slug}/answers/{answer_id}/share-check"
+    wide = (
+        await client.post(url, json={"audience": launch["id"]}, headers=halcyon.owner.headers)
+    ).json()
+    # #deal-acme is private to 3 people: not everyone in #launch-atlas can open it.
+    assert wide["ok"] is False
+    assert wide["blocked"] >= 1
+    assert wide["readers"] == 18
+    private = (
+        await client.post(url, json={"audience": "dm"}, headers=halcyon.owner.headers)
+    ).json()
+    assert private == {"ok": True, "blocked": 0, "readers": 1}
