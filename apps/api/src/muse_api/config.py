@@ -1,7 +1,12 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class ConfigurationError(RuntimeError):
+    """The process is configured in a way that must never run. Raised at startup."""
 
 
 class Settings(BaseSettings):
@@ -11,13 +16,58 @@ class Settings(BaseSettings):
 
     env: Literal["development", "test", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    # ── Database ──────────────────────────────────────────────────────────────
+    # The runtime connects with `database_url`. When `db_runtime_role` is set, every
+    # connection runs `SET ROLE <role>` first, so the app never acts as the table
+    # owner and row-level security always applies (architecture.md §7). In production
+    # log in as a role that is already `muse_app` and leave this empty.
     database_url: str = "postgresql+psycopg://muse:muse@localhost:5432/muse"
+    db_runtime_role: str | None = "muse_app"
     db_pool_size: int = 10
     db_max_overflow: int = 10
+
+    # ── Web app ───────────────────────────────────────────────────────────────
+    # Where the web app lives. OAuth redirects are accepted only back to this origin.
+    web_url: str = "http://localhost:3000"
+
+    # ── Authentication ────────────────────────────────────────────────────────
+    # `dev` signs anyone in by name and email (local development and E2E only).
+    # `workos` signs people in with WorkOS AuthKit (Google, Microsoft, email, SSO).
+    auth_mode: Literal["dev", "workos"] = "dev"
+    workos_client_id: str | None = None
+    workos_api_key: SecretStr | None = None
+    workos_api_base: str = "https://api.workos.com"
+    # Sign-in buttons that go straight to a provider instead of the AuthKit page.
+    # They must be enabled for the WorkOS environment (Authentication → Providers).
+    workos_direct_providers: list[Literal["google", "microsoft"]] = ["google", "microsoft"]
+    # Sessions slide: each use extends them up to `session_idle_days`, never past
+    # `session_max_days` after sign-in.
+    session_idle_days: int = 30
+    session_max_days: int = 90
 
     @property
     def is_production(self) -> bool:
         return self.env == "production"
+
+    @property
+    def workos_configured(self) -> bool:
+        return bool(self.workos_client_id and self.workos_api_key)
+
+    @model_validator(mode="after")
+    def _refuse_unsafe_combinations(self) -> Self:
+        if self.is_production and self.auth_mode == "dev":
+            raise ConfigurationError(
+                "MUSE_AUTH_MODE=dev signs anyone in without a password and is refused when "
+                "MUSE_ENV=production. Configure WorkOS (MUSE_AUTH_MODE=workos)."
+            )
+        if self.auth_mode == "workos" and not self.workos_configured:
+            raise ConfigurationError(
+                "MUSE_AUTH_MODE=workos needs MUSE_WORKOS_CLIENT_ID and MUSE_WORKOS_API_KEY."
+            )
+        if self.session_idle_days > self.session_max_days:
+            raise ConfigurationError("MUSE_SESSION_IDLE_DAYS cannot exceed MUSE_SESSION_MAX_DAYS.")
+        return self
 
 
 @lru_cache
