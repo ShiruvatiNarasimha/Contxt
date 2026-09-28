@@ -39,3 +39,28 @@ export function dateTime(iso: string) {
   const mm = String(d.getMinutes()).padStart(2, "0")
   return `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}, ${hh}:${mm}`
 }
+
+/**
+ * An instant as a wall-clock string in `timeZone` ("2026-09-23T16:02"), the form the
+ * workspace screens format and compare. Falls back to UTC for an unknown zone.
+ */
+export function wallClock(iso: string, timeZone: string | null | undefined) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  let parts: Intl.DateTimeFormatPart[]
+  try {
+    parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timeZone || "UTC",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(date)
+  } catch {
+    return wallClock(iso, "UTC")
+  }
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00"
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`
+}

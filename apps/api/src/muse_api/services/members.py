@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from muse_api import tenancy
 from muse_api.mail import Mail, Mailer, MailError
 from muse_api.models import Invitation, MemberRole, Membership, MemberStatus, User, Workspace
+from muse_api.permissions.graph import link_identities
 from muse_api.services.workspaces import Member, WorkspaceAccess
 
 log = structlog.get_logger(__name__)
@@ -231,6 +232,9 @@ async def accept_pending(session: AsyncSession, *, user_id: uuid.UUID) -> list[u
             await session.execute(
                 update(Invitation).where(Invitation.id == invitation.id).values(accepted_at=now)
             )
+            # Their seat in the connected tools (same verified email) becomes theirs
+            # now, not at the next sync: what they can open is known from day one.
+            await link_identities(session)
         joined.append(invitation.workspace_id)
     tenancy.bind(session, workspace_id=None, user_id=user_id)
     if joined:

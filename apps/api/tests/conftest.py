@@ -18,6 +18,7 @@ from muse_api.db import get_session
 from muse_api.main import create_app
 from muse_api.runtime import Runtime, create_runtime
 from muse_api.worker import app as job_app
+from tests.halcyon import Halcyon, make_halcyon
 
 API_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TEST_DATABASE_URL = "postgresql+psycopg://muse:muse@localhost:5432/muse_test"
@@ -134,3 +135,9 @@ async def runtime(settings: Settings, engine: AsyncEngine) -> AsyncIterator[Runt
     rt = create_runtime(settings, engine=engine)
     yield rt
     await rt.http.aclose()
+
+
+@pytest.fixture
+async def halcyon(client: AsyncClient, session: AsyncSession) -> Halcyon:
+    """A sample workspace for the Halcyon company, owned by Tom Becker."""
+    return await make_halcyon(client, session)

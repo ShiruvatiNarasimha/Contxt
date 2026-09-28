@@ -8,7 +8,15 @@ from muse_api.errors import install_error_handlers
 from muse_api.jobs import context as job_context
 from muse_api.log import configure_logging
 from muse_api.middleware import RequestContextMiddleware
-from muse_api.routers import auth, connections, health, members, waitlist, workspaces
+from muse_api.routers import (
+    auth,
+    connections,
+    health,
+    members,
+    search,
+    waitlist,
+    workspaces,
+)
 from muse_api.runtime import create_runtime
 from muse_api.worker import app as job_app
 
@@ -59,4 +67,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(workspaces.router)
     app.include_router(members.router)
     app.include_router(connections.router)
+    app.include_router(search.router)
     return app

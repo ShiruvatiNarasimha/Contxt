@@ -5,6 +5,7 @@ import {
   MessageSquareIcon,
   MoonIcon,
   PlugIcon,
+  SearchIcon,
   UserPlusIcon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -206,6 +207,18 @@ export function CommandMenu() {
                     Ask “<span className="font-medium">{query.trim()}</span>”
                   </span>
                   <CornerDownLeftIcon className="size-3.5 text-ink-3" />
+                </CommandItem>
+                <CommandItem
+                  value={`search ${query}`}
+                  forceMount
+                  onSelect={() => go(`${base}/search?q=${encodeURIComponent(query.trim())}`)}
+                  className="gap-3 py-2.5"
+                >
+                  <SearchIcon className="size-4 text-ink-3" strokeWidth={1.75} />
+                  <span className="flex-1 truncate">
+                    Search everything you can open for “
+                    <span className="font-medium">{query.trim()}</span>”
+                  </span>
                 </CommandItem>
               </CommandGroup>
             ) : null}

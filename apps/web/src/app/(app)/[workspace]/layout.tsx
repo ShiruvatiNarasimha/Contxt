@@ -40,6 +40,8 @@ function toWorkspace(w: ApiWorkspace): AppWorkspace {
     sampleData: w.sample_data,
     role: w.role,
     title: w.title ?? null,
+    timezone: w.timezone ?? null,
+    asOf: w.as_of ?? null,
   }
 }
 

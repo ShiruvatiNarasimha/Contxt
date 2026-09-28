@@ -1,6 +1,6 @@
 """Process-wide resources, created once in the API's lifespan or a worker's first
-job: the database engine, the outbound HTTP client, the secrets encryptor and the
-embedder. Nothing here is created at import time."""
+job: the database engine, the outbound HTTP client, the secrets encryptor, the
+embedder and reranker. Nothing here is created at import time."""
 
 from dataclasses import dataclass
 
@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from muse_api.config import Settings
 from muse_api.db import create_engine, create_sessionmaker
 from muse_api.ingestion.embeddings import Embedder, create_embedder
+from muse_api.retrieval.rerank import Reranker, create_reranker
 from muse_api.security.crypto import Encryptor, create_encryptor
 
 
@@ -21,6 +22,7 @@ class Runtime:
     http: httpx.AsyncClient
     encryptor: Encryptor
     embedder: Embedder
+    reranker: Reranker
 
     async def close(self) -> None:
         await self.http.aclose()
@@ -37,4 +39,5 @@ def create_runtime(settings: Settings, *, engine: AsyncEngine | None = None) -> 
         http=http,
         encryptor=create_encryptor(settings),
         embedder=create_embedder(settings, http),
+        reranker=create_reranker(settings, http),
     )

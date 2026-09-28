@@ -1,53 +1,38 @@
-// GET /api/search?q=…&app=… → permission-filtered search over the fake index, for the
-// Search page and the command menu. Same filter as answers: the signed-in person’s
-// access and the tools they’ve connected.
-import { canOpen, describeAcl } from "@/lib/demo/access"
-import { fillMe } from "@/lib/demo/corpus"
-import { search } from "@/lib/demo/engine/retrieve"
-import { appConnector, type AppId } from "@/lib/demo/providers"
-import { peopleFor, readSession } from "@/lib/demo/session"
+// GET /api/search?workspace=…&q=…&app=… → the API’s permission-filtered hybrid search,
+// for the Search page and the command menu. The browser never calls the API itself:
+// this runs server-side with the signed-in person’s session.
+import { apiClient } from "@/lib/api/client"
+import { isSlug } from "@/lib/server/seal"
+import { readSession } from "@/lib/server/session"
+
+function problem(status: number, title: string, detail?: string) {
+  return Response.json(
+    { type: "about:blank", title, status, detail },
+    { status, headers: { "content-type": "application/problem+json" } },
+  )
+}
 
 export async function GET(request: Request) {
-  const { session, workspace, connected } = await readSession()
-  if (!session || !workspace) {
-    return Response.json(
-      { type: "about:blank", title: "Unauthorized", status: 401 },
-      { status: 401, headers: { "content-type": "application/problem+json" } },
-    )
-  }
   const url = new URL(request.url)
-  const q = (url.searchParams.get("q") ?? "").slice(0, 200)
-  const apps = url.searchParams.getAll("app") as AppId[]
-  const connectedSet = new Set(connected)
-  const people = peopleFor(session)
-  const started = performance.now()
+  const slug = url.searchParams.get("workspace")
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 300)
+  if (!isSlug(slug)) return problem(400, "Bad Request", "Say which workspace to search.")
+  if (!q) return Response.json({ took: 0, results: [], timeScope: null })
+  const session = await readSession()
+  if (!session) return problem(401, "Unauthorized", "Sign in to search.")
 
-  const { hits } = search(
-    q,
-    (doc) =>
-      connectedSet.has(appConnector[doc.app]) &&
-      canOpen("tom", doc.acl) &&
-      (apps.length === 0 || apps.includes(doc.app)),
-    24,
+  const apps = url.searchParams.getAll("app").slice(0, 13)
+  const { data, response } = await apiClient({ token: session.token }).GET(
+    "/v1/workspaces/{slug}/search",
+    { params: { path: { slug }, query: { q, app: apps.length ? apps : undefined, limit: 24 } } },
   )
-
-  return Response.json({
-    took: Math.max(8, Math.round(performance.now() - started) + 11),
-    results: hits.map((h) => ({
-      id: h.doc.id,
-      app: h.doc.app,
-      kind: h.doc.kind,
-      title: fillMe(h.doc.title, people.tom.name),
-      location: fillMe(h.doc.location, people.tom.name),
-      date: h.doc.date,
-      author: people[h.doc.author]?.name ?? h.doc.author,
-      text: fillMe(h.doc.text, people.tom.name),
-      url: h.doc.url,
-      status: h.doc.status ?? null,
-      audience: describeAcl(h.doc.acl, workspace.name),
-      score: Number(h.score.toFixed(3)),
-      matched: h.matched,
-      entities: h.doc.entities,
-    })),
-  })
+  if (!data) return problem(response.status, response.statusText || "Error")
+  return Response.json(
+    {
+      took: data.took_ms,
+      timeScope: data.time_scope,
+      results: data.results.map((r) => ({ ...r, entities: [] as string[] })),
+    },
+    { headers: { "cache-control": "no-store" } },
+  )
 }

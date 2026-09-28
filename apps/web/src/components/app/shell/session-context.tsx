@@ -21,6 +21,10 @@ export type AppWorkspace = {
   /** The signed-in person’s role here. */
   role: WorkspaceRole
   title: string | null
+  /** IANA timezone for the workspace’s clock (sample workspaces: the story’s). */
+  timezone: string | null
+  /** Sample workspaces are a snapshot; this is their “now”. */
+  asOf: string | null
 }
 
 /** A connected tool as the API reports it: status, sync progress, streams. */

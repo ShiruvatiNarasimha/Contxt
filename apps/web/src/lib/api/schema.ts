@@ -421,6 +421,27 @@ export interface paths {
     patch: operations["update_member_v1_workspaces__slug__members__user_id__patch"]
     trace?: never
   }
+  "/v1/workspaces/{slug}/search": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Search
+     * @description Everything the signed-in person can open that matches `q`, best first. Time
+     *     phrases ("since Monday") and tools ("in Slack") in the query narrow it.
+     */
+    get: operations["search_v1_workspaces__slug__search_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -691,6 +712,57 @@ export interface components {
     ProfileUpdate: {
       /** Name */
       name: string
+    }
+    /** SearchHitOut */
+    SearchHitOut: {
+      /** App */
+      app: string
+      /** Audience */
+      audience: string
+      /** Author */
+      author: string | null
+      /**
+       * Date
+       * Format: date-time
+       */
+      date: string
+      /**
+       * Document Id
+       * Format: uuid
+       */
+      document_id: string
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Kind */
+      kind: string
+      /** Location */
+      location: string | null
+      /** Matched */
+      matched: string[]
+      /** Score */
+      score: number
+      /** Status */
+      status: string | null
+      /** Text */
+      text: string
+      /** Title */
+      title: string
+      /** Url */
+      url: string | null
+    }
+    /** SearchOut */
+    SearchOut: {
+      /** Query */
+      query: string
+      /** Results */
+      results: components["schemas"]["SearchHitOut"][]
+      /** Time Scope */
+      time_scope: string | null
+      /** Took Ms */
+      took_ms: number
     }
     /**
      * SessionOut
@@ -1789,6 +1861,41 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["MemberOut"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  search_v1_workspaces__slug__search_get: {
+    parameters: {
+      query: {
+        q: string
+        app?: string[] | null
+        limit?: number
+      }
+      header?: never
+      path: {
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["SearchOut"]
         }
       }
       /** @description Validation Error */

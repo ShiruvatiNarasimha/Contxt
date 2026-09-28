@@ -7,6 +7,7 @@ import { useEffect, useState } from "react"
 
 import { appName, type AppId } from "@/lib/demo/providers"
 import { fmtDate } from "@/lib/demo/time"
+import { wallClock } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 import { AppIcon } from "../common/logos"
@@ -74,7 +75,8 @@ function Highlight({ text, terms }: { text: string; terms: string[] }) {
 }
 
 export function SearchView() {
-  const { base } = useAppSession()
+  const { base, workspace } = useAppSession()
+  const zone = workspace.timezone
   const router = useRouter()
   const params = useSearchParams()
   const initial = params.get("q") ?? ""
@@ -94,12 +96,16 @@ export function SearchView() {
       }
       setLoading(true)
       const url = new URL("/api/search", window.location.origin)
+      url.searchParams.set("workspace", workspace.slug)
       url.searchParams.set("q", term)
       for (const a of apps) url.searchParams.append("app", a)
       try {
         const res = await fetch(url, { signal: controller.signal })
         const json = (await res.json()) as { took: number; results: Result[] }
-        setData({ q: term, ...json })
+        // Dates arrive as instants; the screen reads them on the workspace’s clock.
+        const tz = zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+        const results = json.results.map((r) => ({ ...r, date: wallClock(r.date, tz) }))
+        setData({ q: term, took: json.took, results })
         setSelected(json.results[0]?.id ?? null)
       } catch {
         // Aborted by the next keystroke.
@@ -111,7 +117,7 @@ export function SearchView() {
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [q, apps])
+  }, [q, apps, workspace.slug, zone])
 
   const current = data?.results.find((r) => r.id === selected) ?? null
   const terms = q.trim().toLowerCase().split(/\s+/)
