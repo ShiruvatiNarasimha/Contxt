@@ -40,8 +40,8 @@ class EmbeddingRateLimited(EmbeddingError):
 class Embedder(Protocol):
     model: str
     # Cosine similarity below which a passage found by meaning alone isn't relevant.
-    # None: similarity says nothing about relevance (the hashing embedder), so
-    # vector search only reorders passages that also match by keyword.
+    # None: similarity says nothing about relevance (the hashing embedder), so search
+    # runs on keywords alone (measured: fusing it in blurred rare words; evals/README).
     min_similarity: float | None
     # How many texts one request may carry.
     batch_size: int

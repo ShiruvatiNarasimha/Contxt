@@ -6,7 +6,7 @@ import uuid
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from muse_api.retrieval.search import or_query, rrf
+from muse_api.retrieval.search import idf, or_query, query_terms, rrf
 from muse_api.runtime import Runtime
 from tests.halcyon import Halcyon, connect, join, run_sync
 
@@ -104,6 +104,21 @@ async def test_the_app_filter_narrows_results(
     assert {r["app"] for r in results} == {"gmail"}
 
 
+async def test_rare_words_outweigh_common_ones(
+    halcyon: Halcyon, client: AsyncClient, session: AsyncSession, runtime: Runtime
+) -> None:
+    """Most passages about Atlas mention Atlas; one says why it slipped. The rare word
+    decides (inverse document frequency), not how often the common one appears."""
+    await synced(client, session, runtime, halcyon, "slack", "google", "notion", "linear")
+    found = await titles(client, halcyon, halcyon.owner.headers, "Why did Atlas slip to Oct 14?")
+    assert found[0] == "#eng-atlas · retries proposal"
+    # And "discount" beats "Acme", which half the Acme deal's documents share.
+    found = await titles(
+        client, halcyon, halcyon.owner.headers, "How much of a discount can we offer Acme?"
+    )
+    assert "Discount approvals" in found[:5]
+
+
 async def test_search_needs_membership(halcyon: Halcyon, client: AsyncClient) -> None:
     from tests.factories import sign_in
 
@@ -126,3 +141,13 @@ def test_keyword_queries_match_any_word_and_can_prefix_the_last() -> None:
     assert or_query("'settl' & 'dai'", prefix=True) == "'settl' | 'dai':*"
     assert or_query("", prefix=True) is None
     assert or_query("'o''brien'", prefix=False) == "'o''brien'"
+
+
+def test_rarer_words_weigh_more_and_none_weighs_less_than_nothing() -> None:
+    assert idf(100, 1) > idf(100, 10) > idf(100, 100) > 0
+
+
+def test_each_distinct_word_is_its_own_term() -> None:
+    assert query_terms("'atla' & 'slip' & 'atla'", prefix=False) == ["'atla'", "'slip'"]
+    assert query_terms("'atla' & 'sl'", prefix=True) == ["'atla'", "'sl':*"]
+    assert query_terms("", prefix=True) == []

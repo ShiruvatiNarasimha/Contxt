@@ -1,13 +1,13 @@
 {
   "answers": {
     "extractive": {
-      "cited_expected": 0.0
+      "cited_expected": 0.3333
     }
   },
   "retrieval": {
     "hashing-v1-1024 · none": {
-      "mrr": 0.866,
-      "recall@10": 0.9236
+      "mrr": 0.8854,
+      "recall@10": 0.9479
     }
   }
 }

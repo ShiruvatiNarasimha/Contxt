@@ -8,15 +8,18 @@ and filtered afterwards: a passage the audience can't open never leaves the data
 even before their passages are purged.
 """
 
+import math
+import operator
 import re
 import time
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import reduce
 from typing import Any
 
-from sqlalchemy import ColumnElement, String, cast, func, literal, select, text
+from sqlalchemy import ColumnElement, String, case, cast, func, literal, select, text
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +31,10 @@ from muse_api.retrieval.rerank import Reranker
 
 # Reciprocal rank fusion constant (Cormack et al.): dampens the weight of top ranks.
 RRF_K = 60
+# How many matching passages to count when weighing the query's words.
+DF_SAMPLE = 5000
+# Density of the match, only to order passages that matched the same words.
+TIE_WEIGHT = 0.01
 _LEXEME = re.compile(r"'((?:[^']|'')+)'")
 
 
@@ -85,17 +92,26 @@ def rrf(*rankings: Sequence[uuid.UUID], k: int = RRF_K) -> dict[uuid.UUID, float
     return scores
 
 
+def query_terms(tsquery_text: str, *, prefix: bool) -> list[str]:
+    """`plainto_tsquery` output ('atla' & 'slip') as one tsquery term per distinct word,
+    optionally prefix-matching the last one (search as you type)."""
+    terms = [f"'{lexeme}'" for lexeme in dict.fromkeys(_LEXEME.findall(tsquery_text))]
+    if prefix and terms:
+        terms[-1] += ":*"
+    return terms
+
+
 def or_query(tsquery_text: str, *, prefix: bool) -> str | None:
-    """Rewrite `plainto_tsquery` output ('atla' & 'slip') as an OR query, so a question
-    matches passages that share some of its words; optionally prefix-match the last
-    word (search as you type). Returns None when nothing is left to search."""
-    lexemes = _LEXEME.findall(tsquery_text)
-    if not lexemes:
-        return None
-    parts = [f"'{lexeme}'" for lexeme in dict.fromkeys(lexemes)]
-    if prefix:
-        parts[-1] += ":*"
-    return " | ".join(parts)
+    """The words as an OR query, so a question matches passages that share some of
+    them. None when nothing is left to search."""
+    terms = query_terms(tsquery_text, prefix=prefix)
+    return " | ".join(terms) if terms else None
+
+
+def idf(matched: int, df: int) -> float:
+    """BM25's inverse document frequency among the passages that match any query word:
+    a word most of them share says little about which one answers the question."""
+    return math.log(1 + (matched - df + 0.5) / (df + 0.5))
 
 
 def _filters(audience: Audience, plan: QueryPlan) -> list[ColumnElement[bool]]:
@@ -135,16 +151,45 @@ async def _vector(
 async def _keyword(
     session: AsyncSession,
     filters: list[ColumnElement[bool]],
-    query: str,
+    terms: list[str],
     limit: int,
 ) -> list[tuple[uuid.UUID, float]]:
-    q = cast(literal(query), TSQUERY)
-    rank = func.ts_rank_cd(Chunk.tsv, q)
-    rows = await session.execute(
-        select(Chunk.id, rank.label("rank"))
+    """Passages matching any of the words, scored by the words they contain, each
+    weighted by how rare it is among the passages this audience can open that match
+    any of them (counted under the same filters: what a reader can't open never
+    weighs on their ranking)."""
+    any_word = cast(literal(" | ".join(terms)), TSQUERY)
+    words = [cast(literal(term), TSQUERY) for term in terms]
+    matching = (
+        select(Chunk.tsv)
         .join(Document, Document.id == Chunk.document_id)
-        .where(*filters, Chunk.tsv.op("@@")(q))
-        .order_by(rank.desc(), Chunk.occurred_at.desc())
+        .where(*filters, Chunk.tsv.op("@@")(any_word))
+        .limit(DF_SAMPLE)
+        .subquery()
+    )
+    counts = (
+        await session.execute(
+            select(
+                func.count(), *[func.count().filter(matching.c.tsv.op("@@")(w)) for w in words]
+            ).select_from(matching)
+        )
+    ).one()
+    matched = int(counts[0])
+    if not matched:
+        return []
+    weights = [idf(matched, int(df)) for df in counts[1:]]
+    score = reduce(
+        operator.add,
+        [
+            case((Chunk.tsv.op("@@")(w), weight), else_=0.0)
+            for w, weight in zip(words, weights, strict=True)
+        ],
+    ) + TIE_WEIGHT * func.ts_rank_cd(Chunk.tsv, any_word, 32)
+    rows = await session.execute(
+        select(Chunk.id, score.label("score"))
+        .join(Document, Document.id == Chunk.document_id)
+        .where(*filters, Chunk.tsv.op("@@")(any_word))
+        .order_by(score.desc(), Chunk.occurred_at.desc())
         .limit(limit)
     )
     return [(cid, float(r)) for cid, r in rows]
@@ -200,11 +245,14 @@ async def search(
     timings: dict[str, float] = {}
     started = time.perf_counter()
     vector: list[float] | None = None
-    try:
-        vector = (await embedder.embed([plan.question], "query"))[0]
-    except EmbeddingError:
-        # Keyword search still works; vector search sits this one out.
-        vector = None
+    # An embedder whose similarity can't tell relevant from not (the local hashing one)
+    # would only repeat the keyword match without weighing words: it sits search out.
+    if embedder.min_similarity is not None:
+        try:
+            vector = (await embedder.embed([plan.question], "query"))[0]
+        except EmbeddingError:
+            # Keyword search still works; vector search sits this one out.
+            vector = None
     timings["embed_ms"] = (time.perf_counter() - started) * 1000
 
     filters = _filters(audience, plan)
@@ -213,7 +261,7 @@ async def search(
         tsquery_text = (
             await session.execute(select(cast(func.plainto_tsquery("english", plan.text), String)))
         ).scalar_one()
-        keyword_query = or_query(tsquery_text or "", prefix=prefix)
+        terms = query_terms(tsquery_text or "", prefix=prefix)
         vector_hits = (
             await _vector(session, filters, vector, embedder.model, candidates)
             if vector is not None
@@ -221,17 +269,10 @@ async def search(
         )
         timings["vector_ms"] = (time.perf_counter() - t) * 1000
         t = time.perf_counter()
-        keyword_hits = (
-            await _keyword(session, filters, keyword_query, candidates) if keyword_query else []
-        )
+        keyword_hits = await _keyword(session, filters, terms, candidates) if terms else []
         timings["keyword_ms"] = (time.perf_counter() - t) * 1000
 
-        if embedder.min_similarity is None:
-            # Similarity can't tell relevant from not: meaning only reorders passages
-            # that also match by keyword.
-            matched = {cid for cid, _ in keyword_hits}
-            vector_hits = [(cid, sim) for cid, sim in vector_hits if cid in matched]
-        else:
+        if embedder.min_similarity is not None:
             vector_hits = [(cid, sim) for cid, sim in vector_hits if sim >= embedder.min_similarity]
         fused = rrf([cid for cid, _ in vector_hits], [cid for cid, _ in keyword_hits])
         order = sorted(fused, key=lambda cid: -fused[cid])[:candidates]
