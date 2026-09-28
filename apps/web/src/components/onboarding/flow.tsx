@@ -16,10 +16,12 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { directory, firstName, type PersonId } from "@/lib/demo/people"
 import { connectorById, halcyonTools, type Connector, type ConnectorId } from "@/lib/demo/providers"
-import { createWorkspace, setConnections, signOut } from "@/lib/demo/server-actions"
+import { signOut } from "@/lib/auth/actions"
+import { setConnections } from "@/lib/demo/server-actions"
 import { slugify } from "@/lib/demo/session-shared"
 import { setState } from "@/lib/demo/store"
 import { cn } from "@/lib/utils"
+import { createWorkspace } from "@/lib/workspaces/actions"
 
 import { Reading } from "./reading"
 
@@ -72,6 +74,12 @@ function companyFrom(email: string) {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
+/** People without a company address (or from Halcyon itself) most likely want to look around first. */
+function startsWithSample(email: string) {
+  const domain = email.split("@")[1]?.toLowerCase() ?? ""
+  return !domain || PUBLIC_DOMAINS.includes(domain) || domain === "halcyon.io"
+}
+
 export function OnboardingFlow({
   user,
   initialConnected,
@@ -90,6 +98,7 @@ export function OnboardingFlow({
   const [company, setCompany] = useState(() => companyFrom(user.email))
   const [size, setSize] = useState("101–500")
   const [region, setRegion] = useState<"us" | "eu">("us")
+  const [sampleData, setSampleData] = useState(() => startsWithSample(user.email))
   const [connected, setConnected] = useState<ConnectorId[]>(initialConnected)
   const [connecting, setConnecting] = useState<Connector | null>(null)
   const [exclusions, setExclusions] = useState({ peopleOps: true, legal: true, random: false })
@@ -119,7 +128,15 @@ export function OnboardingFlow({
 
   const finish = (firstQuestion?: string) => {
     startTransition(async () => {
-      const result = await createWorkspace({ name: company, region, size, role, uses })
+      const result = await createWorkspace({
+        name: company,
+        region,
+        size,
+        title: role,
+        uses,
+        sampleData,
+        profileName: name.trim() !== user.name ? name.trim() : undefined,
+      })
       if ("error" in result) {
         toast.error(result.error)
         return
@@ -282,6 +299,55 @@ export function OnboardingFlow({
               title="Create your workspace"
               lead="One workspace for your company. Everyone you invite joins it; each person only ever sees what their own access allows."
             >
+              <Field
+                label="What Luno reads"
+                hint="A sample workspace never touches your tools. You can create a workspace for your own later."
+              >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {(
+                    [
+                      {
+                        sample: false,
+                        title: "Your company’s tools",
+                        detail:
+                          "Slack, Google Workspace, Linear and more, with the access they already have",
+                      },
+                      {
+                        sample: true,
+                        title: "A sample company",
+                        detail:
+                          "Halcyon, a 124-person fintech, so you can try every part of Luno first",
+                      },
+                    ] as const
+                  ).map((option) => (
+                    <button
+                      key={option.title}
+                      type="button"
+                      aria-pressed={sampleData === option.sample}
+                      onClick={() => {
+                        setSampleData(option.sample)
+                        if (option.sample && !company.trim()) setCompany("Halcyon")
+                      }}
+                      className={cn(
+                        "rounded-lg border bg-paper-raised p-4 text-left transition-colors",
+                        sampleData === option.sample
+                          ? "border-ink shadow-[inset_0_0_0_1px_var(--ink)]"
+                          : "border-rule-strong hover:border-ink-3",
+                      )}
+                    >
+                      <span className="flex items-center justify-between text-sm font-medium">
+                        {option.title}
+                        {sampleData === option.sample ? (
+                          <CheckIcon className="size-4" strokeWidth={2.5} />
+                        ) : null}
+                      </span>
+                      <span className="mt-1 block text-[13px] leading-snug text-ink-3">
+                        {option.detail}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </Field>
               <Field label="Company name">
                 <input
                   value={company}

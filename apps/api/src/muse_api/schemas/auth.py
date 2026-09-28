@@ -55,3 +55,7 @@ class SessionOut(BaseModel):
     token: str
     expires_at: datetime
     user: UserOut
+
+
+class ProfileUpdate(Input):
+    name: str = Field(min_length=1, max_length=80)

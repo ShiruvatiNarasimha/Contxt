@@ -9,7 +9,7 @@ from muse_api.db import create_engine, create_sessionmaker
 from muse_api.errors import install_error_handlers
 from muse_api.log import configure_logging
 from muse_api.middleware import RequestContextMiddleware
-from muse_api.routers import auth, health, waitlist, workspaces
+from muse_api.routers import auth, health, members, waitlist, workspaces
 
 
 @asynccontextmanager
@@ -52,4 +52,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(waitlist.router)
     app.include_router(auth.router)
     app.include_router(workspaces.router)
+    app.include_router(members.router)
     return app

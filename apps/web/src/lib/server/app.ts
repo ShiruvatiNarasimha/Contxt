@@ -1,0 +1,74 @@
+import "server-only"
+
+import { redirect } from "next/navigation"
+import { cache } from "react"
+
+import { apiClient, type Schemas } from "@/lib/api/client"
+
+import { readSession } from "./session"
+
+export type Me = Schemas["MeOut"]
+export type ApiWorkspace = Schemas["WorkspaceOut"]
+export type ApiMember = Schemas["MemberOut"]
+
+// Request-scoped loaders for Server Components. `cache` dedupes them within one
+// render, so a layout and its page share one API call.
+
+/** An API client authenticated as the signed-in person, or a redirect to sign in. */
+export const requireApi = cache(async (next: string) => {
+  const session = await readSession()
+  if (!session) redirect(`/signin?next=${encodeURIComponent(next)}`)
+  return { session, api: apiClient({ token: session.token }) }
+})
+
+/** Where to go when the API says the session has ended (signed out elsewhere, expired). */
+export function sessionEnded(next: string): never {
+  redirect(`/auth/signout?next=${encodeURIComponent(next)}`)
+}
+
+export const getMe = cache(async (next: string): Promise<Me> => {
+  const { api } = await requireApi(next)
+  const { data, response } = await api.GET("/v1/me")
+  if (response.status === 401) sessionEnded(next)
+  if (!data) throw new Error(`GET /v1/me failed with ${response.status}`)
+  return data
+})
+
+/** The workspace at `slug` with the caller’s role, or null if they aren’t a member. */
+export const getWorkspace = cache(async (slug: string): Promise<ApiWorkspace | null> => {
+  const next = `/${slug}`
+  const { api } = await requireApi(next)
+  const { data, response } = await api.GET("/v1/workspaces/{slug}", {
+    params: { path: { slug } },
+  })
+  if (response.status === 401) sessionEnded(next)
+  if (response.status === 404 || response.status === 422) return null
+  if (!data) throw new Error(`GET /v1/workspaces/{slug} failed with ${response.status}`)
+  return data
+})
+
+export const getMembers = cache(async (slug: string): Promise<ApiMember[]> => {
+  const next = `/${slug}/settings/members`
+  const { api } = await requireApi(next)
+  const { data, response } = await api.GET("/v1/workspaces/{slug}/members", {
+    params: { path: { slug } },
+  })
+  if (response.status === 401) sessionEnded(next)
+  if (!data) throw new Error(`GET /v1/workspaces/{slug}/members failed with ${response.status}`)
+  return data.members
+})
+
+export type ApiInvitation = Schemas["InvitationOut"]
+
+/** Pending invitations; empty for people who can’t manage members. */
+export const getInvitations = cache(async (slug: string): Promise<ApiInvitation[]> => {
+  const next = `/${slug}/settings/members`
+  const { api } = await requireApi(next)
+  const { data, response } = await api.GET("/v1/workspaces/{slug}/invitations", {
+    params: { path: { slug } },
+  })
+  if (response.status === 401) sessionEnded(next)
+  if (response.status === 403) return []
+  if (!data) throw new Error(`GET /v1/workspaces/{slug}/invitations failed with ${response.status}`)
+  return data.invitations
+})

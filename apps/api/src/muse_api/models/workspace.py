@@ -68,3 +68,34 @@ class Membership(TimestampMixin, Base):
     # What they do at the company ("COO"), as they told us.
     title: Mapped[str | None] = mapped_column(String(80))
     last_active_at: Mapped[datetime | None]
+
+
+class Invitation(TimestampMixin, Base):
+    """An invitation to join a workspace. Accepted automatically when someone signs in
+    with this (verified) address. Role and address never change: revoke and re-invite."""
+
+    __tablename__ = tenant_table("invitations")
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint("role <> 'owner'", name="not_owner"),
+        # One pending invitation per address and workspace.
+        Index(
+            "uq_invitations_pending",
+            "workspace_id",
+            "email",
+            unique=True,
+            postgresql_where=text("accepted_at IS NULL AND revoked_at IS NULL"),
+        ),
+        Index("ix_invitations_email", "email"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    email: Mapped[str] = mapped_column(String(320))
+    role: Mapped[MemberRole] = mapped_column(pg_enum(MemberRole, "member_role"))
+    invited_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    expires_at: Mapped[datetime]
+    accepted_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]

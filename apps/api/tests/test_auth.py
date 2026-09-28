@@ -127,6 +127,15 @@ async def test_logout_revokes_the_session(client: AsyncClient) -> None:
     assert (await client.get("/v1/me", headers=who.headers)).status_code == 401
 
 
+async def test_people_can_change_their_name(client: AsyncClient) -> None:
+    who = await sign_in(client, "tom@halcyon.io", "tom")
+    response = await client.patch("/v1/me", json={"name": "Tom Becker"}, headers=who.headers)
+    assert response.status_code == 200
+    assert response.json()["name"] == "Tom Becker"
+    me = await client.get("/v1/me", headers=who.headers)
+    assert me.json()["user"]["name"] == "Tom Becker"
+
+
 async def test_dev_sign_in_rejects_bad_input_without_echoing_it(client: AsyncClient) -> None:
     response = await client.post("/v1/auth/dev", json={"email": "nope", "name": "X"})
     assert response.status_code == 422

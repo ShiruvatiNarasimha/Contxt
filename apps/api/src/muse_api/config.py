@@ -46,6 +46,14 @@ class Settings(BaseSettings):
     session_idle_days: int = 30
     session_max_days: int = 90
 
+    # ── Email ─────────────────────────────────────────────────────────────────
+    # outbox: write .eml files to `mail_outbox_dir` (development). smtp / resend: send.
+    mail_transport: Literal["outbox", "smtp", "resend"] = "outbox"
+    mail_from: str = "Luno <luno@localhost>"
+    mail_outbox_dir: str = ".data/outbox"
+    smtp_url: SecretStr | None = None
+    resend_api_key: SecretStr | None = None
+
     @property
     def is_production(self) -> bool:
         return self.env == "production"
@@ -64,6 +72,10 @@ class Settings(BaseSettings):
         if self.auth_mode == "workos" and not self.workos_configured:
             raise ConfigurationError(
                 "MUSE_AUTH_MODE=workos needs MUSE_WORKOS_CLIENT_ID and MUSE_WORKOS_API_KEY."
+            )
+        if self.is_production and self.mail_transport == "outbox":
+            raise ConfigurationError(
+                "MUSE_MAIL_TRANSPORT=outbox never delivers email; use smtp or resend in production."
             )
         if self.session_idle_days > self.session_max_days:
             raise ConfigurationError("MUSE_SESSION_IDLE_DAYS cannot exceed MUSE_SESSION_MAX_DAYS.")

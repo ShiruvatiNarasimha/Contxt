@@ -2,7 +2,7 @@ from fastapi import APIRouter, status
 
 from muse_api.auth.deps import CurrentUser, CurrentWorkspace
 from muse_api.deps import SessionDep
-from muse_api.schemas.auth import UserOut
+from muse_api.schemas.auth import ProfileUpdate, UserOut
 from muse_api.schemas.workspaces import (
     MemberList,
     MemberOut,
@@ -10,6 +10,8 @@ from muse_api.schemas.workspaces import (
     WorkspaceCreate,
     WorkspaceOut,
 )
+from muse_api.services import auth as auth_service
+from muse_api.services import members as member_service
 from muse_api.services import workspaces as workspace_service
 from muse_api.services.workspaces import WorkspaceAccess
 
@@ -35,13 +37,21 @@ def workspace_out(access: WorkspaceAccess) -> WorkspaceOut:
 
 @router.get("/v1/me")
 async def me(auth: CurrentUser, session: SessionDep) -> MeOut:
-    """Who is signed in, and the workspaces they belong to."""
+    """Who is signed in, and the workspaces they belong to. Joins any workspace the
+    person's verified address was invited to first."""
+    await member_service.accept_pending(session, user_id=auth.user_id)
     workspaces = await workspace_service.list_for_user(session, auth.user_id)
     user = await workspace_service.get_user(session, auth.user_id)
     return MeOut(
         user=UserOut(id=user.id, name=user.name, email=user.email, avatar_url=user.avatar_url),
         workspaces=[workspace_out(w) for w in workspaces],
     )
+
+
+@router.patch("/v1/me")
+async def update_me(data: ProfileUpdate, auth: CurrentUser, session: SessionDep) -> UserOut:
+    user = await auth_service.update_profile(session, auth.user_id, name=data.name)
+    return UserOut(id=user.id, name=user.name, email=user.email, avatar_url=user.avatar_url)
 
 
 @router.post("/v1/workspaces", status_code=status.HTTP_201_CREATED)

@@ -194,6 +194,7 @@ docs/                this folder
 | Database | Postgres 17 + pgvector (HNSW) + FTS | Permissions, metadata and vectors filtered in one query, transactionally | A tenant > ~50M chunks or p95 vector search > 300 ms: partition by workspace, then consider a dedicated vector store |
 | Jobs | Procrastinate (Postgres-backed, async) | No extra infra; `lock` (one sync per connection) and `queueing_lock` (no duplicate jobs) match the domain | > ~500 jobs/s sustained: move hot queues to a dedicated broker |
 | Auth | WorkOS AuthKit (orgs, SSO/SAML, SCIM, MCP OAuth) | Enterprise features are table stakes for this buyer; don’t build auth | Pricing or data-residency constraints |
+| Sessions (2026-09-28, M1) | The **API** exchanges the WorkOS code (it holds the keys) and issues its own opaque session token (`luno_st_…`, SHA-256 at rest, sliding 30-day expiry capped at 90). The web keeps it in a sealed httpOnly cookie. | One verification path for dev and WorkOS mode (tests exercise production code); instant revocation at sign-out or removal; no JWKS or token-refresh races in the Next.js proxy; WorkOS access tokens carry no email, so the API would have to call WorkOS anyway | MCP OAuth (M10) may accept WorkOS-issued tokens alongside |
 | LLM | Claude API, `claude-opus-5` by default (see llm.md) | Strongest reasoning and tool use; citations; prompt caching | Evals show a cheaper model holds quality for a route |
 | Embeddings + rerank | Behind an `Embedder` / `Reranker` interface; start with a hosted model (e.g. Voyage) | Swap without touching retrieval; store `embedding_model` per chunk so re-embedding is a migration, not a rewrite | Quality or cost evals |
 | Hosting | Web on Vercel; API, workers, Postgres, Redis, S3, KMS on AWS (Terraform) | Enterprise buyers ask for AWS, KMS, VPC, US/EU residency; moving data stores later is the most expensive migration there is | — |
@@ -329,13 +330,21 @@ usage_events (id, workspace_id, kind, quantity, cost_micros, created_at)   -- me
 
 ## 7. Tenancy and row-level security
 
-- Every request resolves a workspace (from the token’s organization) and runs its
-  transaction with `SET LOCAL app.workspace_id = '<uuid>'`.
+- Every request resolves a workspace (from the URL slug, **checked against the caller’s
+  membership** — the slug alone grants nothing) and runs each transaction with
+  `app.workspace_id`, `app.user_id` and, for verified addresses, `app.user_email` set via
+  `set_config(…, true)`. A SQLAlchemy `after_begin` hook applies the session’s binding
+  (`muse_api.tenancy.bind`) to every transaction, so services can’t forget it.
 - Every tenant table has
   `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY` and a policy
   `USING (workspace_id = current_setting('app.workspace_id')::uuid)`.
 - The application connects as `muse_app`, which does **not** own the tables (owners bypass
-  RLS). Migrations run as `muse_owner`.
+  RLS): either by logging in as it, or with `MUSE_DB_RUNTIME_ROLE=muse_app` (`SET ROLE` on
+  every new connection). Migrations run as the owner and create `muse_app` idempotently.
+- `memberships` and `workspaces` are also readable by their own user (`app.user_id`), so a
+  person can list their workspaces before one is bound; `invitations` are readable by the
+  invited, verified address (`app.user_email`), whose update rights are limited by column
+  grants to the lifecycle columns.
 - Workers set the same variable per job (every job payload carries `workspace_id`).
 - Cross-tenant maintenance jobs use a separate role with `BYPASSRLS`, audited.
 - Tests assert isolation: a session for workspace A reading workspace B’s rows gets zero rows.

@@ -2,10 +2,16 @@ import { NextRequest } from "next/server"
 import { describe, expect, it } from "vitest"
 
 import { proxy } from "./proxy"
+import {
+  LAST_WORKSPACE_COOKIE,
+  SESSION_COOKIE,
+  sealSession,
+  unsealSession,
+} from "./lib/server/seal"
 
-const enc = (v: unknown) => encodeURIComponent(JSON.stringify(v))
-const session = `luno_session=${enc({ name: "Tom Becker", email: "tom@halcyon.io", provider: "google", signedInAt: 1 })}`
-const workspace = `luno_workspace=${enc({ name: "Halcyon", slug: "halcyon", region: "us", size: "101–500", role: "COO", uses: [], createdAt: 1 })}`
+async function sessionCookie() {
+  return `${SESSION_COOKIE}=${await sealSession({ v: 1, token: "luno_st_x", userId: "u1" })}`
+}
 
 function request(
   path: string,
@@ -23,33 +29,42 @@ function request(
 const isRedirect = (res: Response) => res.status >= 300 && res.status < 400
 
 describe("proxy", () => {
-  it("sends page visits to the right place", () => {
-    // Signed-in people with a workspace land on Ask, not Home.
-    const toWorkspace = proxy(request("/onboarding", { cookies: [session, workspace] }))
-    expect(isRedirect(toWorkspace)).toBe(true)
-    expect(toWorkspace.headers.get("location")).toBe("http://localhost:3000/halcyon/ask")
-
-    const fromSignin = proxy(request("/signin", { cookies: [session, workspace] }))
-    expect(fromSignin.headers.get("location")).toBe("http://localhost:3000/halcyon/ask")
-
-    const toSignin = proxy(request("/halcyon/ask"))
-    expect(toSignin.headers.get("location")).toBe(
-      "http://localhost:3000/signin?next=%2Fhalcyon%2Fask",
+  it("sends signed-out visitors to sign in, keeping where they were going", async () => {
+    const res = await proxy(request("/halcyon/ask?q=atlas"))
+    expect(res.headers.get("location")).toBe(
+      "http://localhost:3000/signin?next=%2Fhalcyon%2Fask%3Fq%3Datlas",
     )
+    const onboarding = await proxy(request("/onboarding"))
+    expect(onboarding.headers.get("location")).toBe("http://localhost:3000/signup")
   })
 
-  it("never redirects a server action, even when the cookies changed under the page", () => {
-    // Onboarding finished in another tab, then Connect is clicked on the old page.
+  it("lets the API decide where signed-in people belong", async () => {
+    const cookie = await sessionCookie()
+    const fromSignin = await proxy(request("/signin", { cookies: [cookie] }))
+    expect(fromSignin.headers.get("location")).toBe("http://localhost:3000/auth/continue")
+    // Never decided from cookies alone: onboarding and app pages render and check the API.
+    expect(isRedirect(await proxy(request("/onboarding", { cookies: [cookie] })))).toBe(false)
+    expect(isRedirect(await proxy(request("/halcyon/ask", { cookies: [cookie] })))).toBe(false)
+  })
+
+  it("remembers the workspace someone opened", async () => {
+    const res = await proxy(request("/halcyon/ask", { cookies: [await sessionCookie()] }))
+    expect(res.cookies.get(LAST_WORKSPACE_COOKIE)?.value).toBe("halcyon")
+  })
+
+  it("treats a forged or tampered cookie as signed out", async () => {
+    const forged = `${SESSION_COOKIE}=${encodeURIComponent(JSON.stringify({ token: "x" }))}`
+    const res = await proxy(request("/halcyon/ask", { cookies: [forged] }))
+    expect(res.headers.get("location")).toContain("/signin")
+    const sealed = await sealSession({ v: 1, token: "luno_st_x", userId: "u1" })
+    const tampered = sealed.slice(0, -4) + "AAAA"
+    expect(await unsealSession(tampered)).toBeNull()
+  })
+
+  it("never redirects auth routes or server actions", async () => {
+    expect(isRedirect(await proxy(request("/auth/callback?code=x&state=y")))).toBe(false)
     expect(
-      isRedirect(
-        proxy(
-          request("/onboarding", { method: "POST", cookies: [session, workspace], action: true }),
-        ),
-      ),
-    ).toBe(false)
-    // Signed out elsewhere, then an action runs on an app page.
-    expect(
-      isRedirect(proxy(request("/halcyon/connections", { method: "POST", action: true }))),
+      isRedirect(await proxy(request("/halcyon/connections", { method: "POST", action: true }))),
     ).toBe(false)
   })
 })

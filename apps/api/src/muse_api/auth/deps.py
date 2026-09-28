@@ -15,6 +15,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from muse_api import tenancy
 from muse_api.config import Settings
 from muse_api.deps import SessionDep
+from muse_api.mail import Mailer, create_mailer
 from muse_api.services import auth as auth_service
 from muse_api.services import workspaces as workspace_service
 from muse_api.services.auth import Authenticated
@@ -39,6 +40,13 @@ def get_settings_dep(request: Request) -> Settings:
 SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
 
 
+def get_mailer(request: Request, settings: SettingsDep) -> Mailer:
+    return create_mailer(settings, request.app.state.http)
+
+
+MailerDep = Annotated[Mailer, Depends(get_mailer)]
+
+
 async def current_user(
     session: SessionDep,
     settings: SettingsDep,
@@ -50,6 +58,7 @@ async def current_user(
     if auth is None:
         raise unauthorized("Your session has ended. Sign in again.")
     tenancy.bind(session, workspace_id=None, user_id=auth.user_id)
+    tenancy.bind_verified_email(session, auth.email if auth.email_verified else None)
     structlog.contextvars.bind_contextvars(user_id=str(auth.user_id))
     return auth
 

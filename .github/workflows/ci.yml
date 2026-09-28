@@ -28,6 +28,8 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Generated API client matches the committed OpenAPI schema
+        run: pnpm --filter @luno/web gen:api && git diff --exit-code -- apps/web/src/lib/api
       - run: pnpm build
 
   api:
@@ -65,6 +67,8 @@ jobs:
       - name: Migrations are reversible
         run: uv run alembic downgrade base && uv run alembic upgrade head
       - run: uv run pytest
+      - name: The web app's OpenAPI schema is current (run `make gen-api`)
+        run: uv run python -m muse_api.openapi > /tmp/openapi.json && diff -u ../web/src/lib/api/openapi.json /tmp/openapi.json
 
   api-image:
     name: api · docker image

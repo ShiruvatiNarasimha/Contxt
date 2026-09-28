@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 from muse_api.models import MemberRole, MemberStatus
 from muse_api.schemas.auth import UserOut
@@ -54,3 +54,32 @@ class MemberOut(BaseModel):
 
 class MemberList(BaseModel):
     members: list[MemberOut]
+
+
+class MemberRoleUpdate(Input):
+    role: Literal["admin", "member"]
+
+
+class InvitationCreate(Input):
+    emails: list[EmailStr] = Field(min_length=1, max_length=50)
+    role: Literal["admin", "member"] = "member"
+
+
+class InvitationOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    role: MemberRole
+    created_at: datetime
+    expires_at: datetime
+
+
+class InvitationList(BaseModel):
+    invitations: list[InvitationOut]
+
+
+class InviteOut(BaseModel):
+    invited: list[InvitationOut]
+    # Reported back so the UI can say why nothing happened for these.
+    already_members: list[str]
+    already_invited: list[str]
+    emails_sent: int

@@ -21,7 +21,7 @@ DEFAULT_TEST_DATABASE_URL = "postgresql+psycopg://muse:muse@localhost:5432/muse_
 
 
 @pytest.fixture(scope="session")
-def settings() -> Settings:
+def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     url = os.environ.get("MUSE_TEST_DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
     return Settings(
         env="test",
@@ -29,6 +29,8 @@ def settings() -> Settings:
         log_level="WARNING",
         auth_mode="dev",
         web_url="http://web.test",
+        mail_transport="outbox",
+        mail_outbox_dir=str(tmp_path_factory.mktemp("outbox")),
     )
 
 

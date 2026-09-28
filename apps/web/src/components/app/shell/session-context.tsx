@@ -4,11 +4,32 @@ import { createContext, useContext, type ReactNode } from "react"
 
 import type { Member, PersonId } from "@/lib/demo/people"
 import type { ConnectorId } from "@/lib/demo/providers"
-import type { Connections, Session, Workspace } from "@/lib/demo/session-shared"
+import type { Connections } from "@/lib/demo/session-shared"
+
+export type AppUser = { id: string; name: string; email: string; avatarUrl: string | null }
+
+export type WorkspaceRole = "owner" | "admin" | "member"
+
+export type AppWorkspace = {
+  id: string
+  slug: string
+  name: string
+  region: "us" | "eu"
+  size: string | null
+  plan: string
+  sampleData: boolean
+  /** The signed-in person’s role here. */
+  role: WorkspaceRole
+  title: string | null
+}
 
 export type AppSession = {
-  user: Session
-  workspace: Workspace
+  user: AppUser
+  workspace: AppWorkspace
+  /** Every workspace the person belongs to, for the switcher. */
+  workspaces: AppWorkspace[]
+  memberCount: number
+  /** The sample directory (Halcyon) for screens still on prototype data. */
   people: Record<PersonId, Member>
   connections: Connections
   connected: ConnectorId[]
@@ -29,4 +50,9 @@ export function useAppSession() {
 
 export function usePeople() {
   return useAppSession().people
+}
+
+export function useIsAdmin() {
+  const { workspace } = useAppSession()
+  return workspace.role === "owner" || workspace.role === "admin"
 }

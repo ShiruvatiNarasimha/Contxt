@@ -37,6 +37,7 @@ class Authenticated:
     user_id: uuid.UUID
     session_id: uuid.UUID
     email: str
+    email_verified: bool
     name: str
 
 
@@ -45,26 +46,36 @@ def _now() -> datetime:
 
 
 async def _upsert_user(
-    session: AsyncSession, *, subject: str, email: str, name: str, avatar_url: str | None
+    session: AsyncSession,
+    *,
+    subject: str,
+    email: str,
+    name: str,
+    avatar_url: str | None,
+    replace_name: bool,
+    email_verified: bool,
 ) -> User:
+    """Create or refresh a user. `replace_name` is False for identity providers, so a
+    name someone set in Luno isn't overwritten on every sign-in."""
+    updates: dict[str, object] = {
+        "email": email.lower(),
+        "email_verified": email_verified,
+        "avatar_url": avatar_url,
+        "last_seen_at": _now(),
+    }
+    if replace_name:
+        updates["name"] = name
     stmt = (
         insert(User)
         .values(
             auth_subject=subject,
             email=email.lower(),
+            email_verified=email_verified,
             name=name,
             avatar_url=avatar_url,
             last_seen_at=_now(),
         )
-        .on_conflict_do_update(
-            index_elements=[User.auth_subject],
-            set_={
-                "email": email.lower(),
-                "name": name,
-                "avatar_url": avatar_url,
-                "last_seen_at": _now(),
-            },
-        )
+        .on_conflict_do_update(index_elements=[User.auth_subject], set_=updates)
         .returning(User)
     )
     user: User = (await session.execute(stmt)).scalar_one()
@@ -110,7 +121,14 @@ async def sign_in_dev(
     """Dev mode only: trust the name and email the person typed."""
     async with session.begin():
         user = await _upsert_user(
-            session, subject=f"dev:{email.lower()}", email=email, name=name, avatar_url=None
+            session,
+            subject=f"dev:{email.lower()}",
+            email=email,
+            name=name,
+            avatar_url=None,
+            replace_name=True,
+            # Dev mode trusts whoever you say you are; it never runs in production.
+            email_verified=True,
         )
         issued = await _issue(session, settings, user=user, method="dev", user_agent=user_agent)
     log.info("auth.signed_in", method="dev", user_id=str(user.id))
@@ -132,6 +150,8 @@ async def sign_in_workos(
             email=who.email,
             name=who.name,
             avatar_url=who.avatar_url,
+            replace_name=False,
+            email_verified=who.email_verified,
         )
         issued = await _issue(
             session,
@@ -179,7 +199,11 @@ async def resolve(session: AsyncSession, settings: Settings, token: str) -> Auth
             )
             await session.execute(update(User).where(User.id == user.id).values(last_seen_at=now))
     return Authenticated(
-        user_id=user.id, session_id=auth_session.id, email=user.email, name=user.name
+        user_id=user.id,
+        session_id=auth_session.id,
+        email=user.email,
+        email_verified=user.email_verified,
+        name=user.name,
     )
 
 
@@ -196,3 +220,13 @@ async def sign_out(session: AsyncSession, session_id: uuid.UUID) -> str | None:
         ).scalar_one_or_none()
     log.info("auth.signed_out", session_id=str(session_id))
     return provider_session_id
+
+
+async def update_profile(session: AsyncSession, user_id: uuid.UUID, *, name: str) -> User:
+    async with session.begin():
+        user: User = (
+            await session.execute(
+                update(User).where(User.id == user_id).values(name=name).returning(User)
+            )
+        ).scalar_one()
+    return user

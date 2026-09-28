@@ -26,6 +26,14 @@ async def two_workspaces(client: AsyncClient) -> tuple[uuid.UUID, uuid.UUID]:
     b = await sign_in(client, "b@beta.io")
     alpha = await create_workspace(client, a, "Alpha")
     beta = await create_workspace(client, b, "Beta")
+    # One row in every tenant table for each workspace.
+    for who, slug in ((a, "alpha"), (b, "beta")):
+        invited = await client.post(
+            f"/v1/workspaces/{slug}/invitations",
+            json={"emails": [f"new@{slug}.io"]},
+            headers=who.headers,
+        )
+        assert invited.status_code == 201, invited.text
     return uuid.UUID(str(alpha["id"])), uuid.UUID(str(beta["id"]))
 
 

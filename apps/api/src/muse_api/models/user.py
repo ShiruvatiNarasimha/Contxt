@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, LargeBinary, String
+from sqlalchemy import CheckConstraint, ForeignKey, Index, LargeBinary, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from muse_api.ids import uuid7
@@ -25,6 +25,9 @@ class User(TimestampMixin, Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
     auth_subject: Mapped[str] = mapped_column(String(200), unique=True)
     email: Mapped[str] = mapped_column(String(320))
+    # Whether the identity provider vouched for the address. Invitations are only
+    # accepted for verified addresses.
+    email_verified: Mapped[bool] = mapped_column(server_default=false())
     name: Mapped[str] = mapped_column(String(120))
     avatar_url: Mapped[str | None] = mapped_column(String(1000))
     last_seen_at: Mapped[datetime | None]
