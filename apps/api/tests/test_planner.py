@@ -70,9 +70,9 @@ def test_impossible_dates_are_ignored() -> None:
 
 
 def test_tools_count_only_when_the_question_puts_something_in_them() -> None:
-    p = plan("What did Priya say in Slack about retries?", now=NOW, tz=NY)
+    p = plan("What did Priya write in Slack about retries?", now=NOW, tz=NY)
     assert p.apps == {"slack"}
-    assert p.text == "What did Priya say about retries"
+    assert p.text == "What did Priya write about retries"
     assert plan("Is there slack in the Atlas plan?", now=NOW, tz=NY).apps == frozenset()
     assert plan("Acme renewal from email and in the CRM", now=NOW, tz=NY).apps == {
         "gmail",
@@ -82,3 +82,22 @@ def test_tools_count_only_when_the_question_puts_something_in_them() -> None:
 
 def test_a_question_that_is_only_a_scope_keeps_its_words() -> None:
     assert plan("Yesterday?", now=NOW, tz=NY).text == "Yesterday?"
+
+
+def test_how_a_question_asks_is_not_what_it_is_about() -> None:
+    """"What did we agree on …", "what did Priya say about …": the verb frames the
+    question. Keyword search drops it; the question itself is kept for everything else."""
+    p = plan("What did we agree on SSO pricing with Acme?", now=NOW, tz=NY)
+    assert p.text == "What did we SSO pricing with Acme"
+    assert p.question == "What did we agree on SSO pricing with Acme?"
+    assert plan("What did Priya say in Slack about retries?", now=NOW, tz=NY).text == (
+        "What did Priya retries"
+    )
+    # The topic stays, even when it's a verb; so do names that contain one.
+    assert plan("Why did Atlas slip to Oct 14?", now=NOW, tz=NY).text == (
+        "Why did Atlas slip to Oct 14"
+    )
+    assert plan("Why did settle-daily fail?", now=NOW, tz=NY).text == "Why did settle-daily fail"
+    # A question that is nothing but its framing keeps its words.
+    assert plan("What did we decide?", now=NOW, tz=NY).text == "What did we decide"
+

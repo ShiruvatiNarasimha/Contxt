@@ -1,7 +1,8 @@
 """Turns a question into a search plan with rules, no model call (architecture.md §10):
-the time it's about ("since Monday", "last week", "on Sep 10") and the tools it names
-("in Slack"). Everything is relative to the workspace's clock — a sample workspace
-lives at its snapshot's "now", a real one at the real time — in its timezone.
+the time it's about ("since Monday", "last week", "on Sep 10"), the tools it names
+("in Slack"), and the words that only frame it ("what did we agree on …"), which keyword
+search leaves out. Everything is relative to the workspace's clock — a sample
+workspace lives at its snapshot's "now", a real one at the real time — in its timezone.
 """
 
 import re
@@ -56,6 +57,47 @@ _APP_RE = re.compile(
     + r")\b",
     re.IGNORECASE,
 )
+# Verbs that say how a question asks, not what it's about: "what did we agree on",
+# "what did Priya say about". Rare in a small workspace, they would outweigh the
+# topic in keyword ranking. Not inside names ("settle-daily").
+_FRAMING = re.compile(
+    r"(?<![\w-])(?:agree|agreed|decide|decided|say|says|said|mention|mentioned|discuss|"
+    r"discussed|conclude|concluded|settle|settled|tell|told|talk|talked|believe|believed|"
+    r"think|thought|know|knew)(?![\w-])(?:\s+(?:on|about|regarding|to|with|for)\b)?",
+    re.IGNORECASE,
+)
+# Words that carry no topic, to tell whether anything is left once framing is gone.
+_NO_TOPIC = {
+    "a",
+    "about",
+    "an",
+    "are",
+    "did",
+    "do",
+    "does",
+    "for",
+    "has",
+    "have",
+    "how",
+    "i",
+    "is",
+    "it",
+    "on",
+    "the",
+    "they",
+    "to",
+    "was",
+    "we",
+    "were",
+    "what",
+    "when",
+    "where",
+    "which",
+    "who",
+    "why",
+    "with",
+    "you",
+}
 _MONTH = "|".join(sorted(MONTHS, key=len, reverse=True))
 _AS_OF = re.compile(r"\b(believe|believed|think|thought|know|knew)\b", re.IGNORECASE)
 
@@ -187,6 +229,10 @@ def plan(question: str, *, now: datetime, tz: ZoneInfo) -> QueryPlan:
     for m in _APP_RE.finditer(question):
         apps.add(_WORD_APP[m.group(1).lower()])
         text = text.replace(m.group(0), " ")
+
+    unframed = _FRAMING.sub(" ", text)
+    if any(w.lower() not in _NO_TOPIC for w in re.findall(r"[\w-]+", unframed)):
+        text = unframed
 
     cleaned = re.sub(r"\s+", " ", text).strip(" ?.!,;:")
     return QueryPlan(

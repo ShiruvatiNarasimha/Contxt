@@ -109,9 +109,18 @@ async def test_rare_words_outweigh_common_ones(
 ) -> None:
     """Most passages about Atlas mention Atlas; one says why it slipped. The rare word
     decides (inverse document frequency), not how often the common one appears."""
-    await synced(client, session, runtime, halcyon, "slack", "google", "notion", "linear")
+    # Everything but GitHub, as a workspace that hasn't connected it yet.
+    tools = ("slack", "google", "notion", "linear", "hubspot", "teams")
+    await synced(client, session, runtime, halcyon, *tools)
     found = await titles(client, halcyon, halcyon.owner.headers, "Why did Atlas slip to Oct 14?")
     assert found[0] == "#eng-atlas · retries proposal"
+    # A rare word that isn't the point ("So we're agreed") doesn't outweigh two that
+    # are: matching more of the question's words counts too.
+    found = await titles(
+        client, halcyon, halcyon.owner.headers, "What did we agree on SSO pricing with Acme?"
+    )
+    assert found[0] != "Atlas kickoff · transcript 09:40"
+    assert "Atlas kickoff · transcript 09:40" not in found[:4]
     # And "discount" beats "Acme", which half the Acme deal's documents share.
     found = await titles(
         client, halcyon, halcyon.owner.headers, "How much of a discount can we offer Acme?"
