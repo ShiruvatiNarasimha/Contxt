@@ -2,7 +2,7 @@
 //
 // Like the hero, the figure is a pure function of time: raceAt(t) says what is
 // on screen t ms after it starts. The on-screen clock runs in real time while
-// Muse works, then fast-forwards through the afternoon that asking around takes.
+// Luno works, then fast-forwards through the afternoon that asking around takes.
 // Everything here belongs to the Halcyon universe (../../demo-data.ts); the day
 // is Thursday, Sep 24, 2026.
 import { atlasSources, people, type Person } from "../../demo-data"
@@ -29,7 +29,7 @@ export const channel = "launch-atlas"
 
 export const aroundQuestion =
   "Does anyone know why Atlas slipped to Oct 14? The board deck still says Sep 30."
-export const museQuestion = "why did Atlas slip to Oct 14? The board deck still says Sep 30."
+export const lunoQuestion = "why did Atlas slip to Oct 14? The board deck still says Sep 30."
 
 export type AroundItem = {
   id: string
@@ -118,8 +118,8 @@ export const opensPlace = new Set(
     .map((item) => item.id),
 )
 
-// The Muse lane is the hero demo’s answer, told faster: same steps, same sources.
-export const museSteps: Step[] = [
+// The Luno lane is the hero demo’s answer, told faster: same steps, same sources.
+export const lunoSteps: Step[] = [
   { label: "Checking what Tom can open", done: "1,284 of 1,902 sources", ms: 600 },
   {
     label: "Reading Linear, Slack and meeting notes",
@@ -136,7 +136,7 @@ export const museSteps: Step[] = [
   },
 ]
 
-export const museAnswer: Block[] = [
+export const lunoAnswer: Block[] = [
   {
     kind: "p",
     runs: [
@@ -158,25 +158,25 @@ export const museAnswer: Block[] = [
 ]
 
 const [ticket, thread, sync] = atlasSources
-export const museSources: DemoSource[] = [
+export const lunoSources: DemoSource[] = [
   { ...ticket, icon: "linear" },
   { ...thread, icon: "slack" },
   { ...sync, icon: "googlemeet" },
 ]
 
-// Derived schedule for the Muse lane.
-const stepEnds = museSteps.reduce<number[]>((ends, step) => {
+// Derived schedule for the Luno lane.
+const stepEnds = lunoSteps.reduce<number[]>((ends, step) => {
   ends.push((ends.at(-1) ?? STEPS_AT) + step.ms)
   return ends
 }, [])
 const STEPS_END = stepEnds.at(-1) ?? STEPS_AT
-export const MUSE_WORKED_S = (STEPS_END - STEPS_AT) / 1000
+export const LUNO_WORKED_S = (STEPS_END - STEPS_AT) / 1000
 const ANSWER_AT = STEPS_END + ANSWER_GAP
-const ANSWER_CHARS = answerLength(museAnswer)
+const ANSWER_CHARS = answerLength(lunoAnswer)
 const ANSWER_END = ANSWER_AT + Math.round((ANSWER_CHARS / CHARS_PER_SECOND) * 1000)
 const ACTION_AT = ANSWER_END + ACTION_GAP
-/** Seconds from the question to the last word of Muse’s answer. */
-export const MUSE_ANSWER_S = (ANSWER_END - ASK_AT) / 1000
+/** Seconds from the question to the last word of Luno’s answer. */
+export const LUNO_ANSWER_S = (ANSWER_END - ASK_AT) / 1000
 
 const AROUND_ANSWERED_AT = around.at(-1)?.at ?? FAST_FORWARD_AT
 const OUTCOME_AT = AROUND_ANSWERED_AT + OUTCOME_GAP
@@ -217,7 +217,7 @@ export type RaceFrame = {
     answered: boolean
     outcome: boolean
   }
-  muse: {
+  luno: {
     thinking: boolean
     steps: Status[]
     collapsed: boolean
@@ -260,7 +260,7 @@ export function raceAt(t: number): RaceFrame {
       answered,
       outcome: t >= OUTCOME_AT,
     },
-    muse: {
+    luno: {
       thinking: t >= STEPS_AT,
       steps: stepEnds.map((end, i) => status(t, i === 0 ? STEPS_AT : stepEnds[i - 1], end)),
       collapsed: t >= ANSWER_AT,
@@ -271,7 +271,7 @@ export function raceAt(t: number): RaceFrame {
       streaming: t >= ANSWER_AT && t < ANSWER_END,
       answered: t >= ANSWER_END,
       action: t >= ACTION_AT,
-      elapsed: asked ? Math.min((t - ASK_AT) / 1000, MUSE_ANSWER_S) : 0,
+      elapsed: asked ? Math.min((t - ASK_AT) / 1000, LUNO_ANSWER_S) : 0,
     },
     done: t >= RACE_END,
   }

@@ -32,7 +32,7 @@ import { PersonAvatar } from "./primitives"
 const ease = [0.2, 0.7, 0.2, 1] as const
 
 const places: { value: Place; label: string; detail: string }[] = [
-  { value: "dm", label: "A DM with Muse", detail: "Only the asker reads the answer" },
+  { value: "dm", label: "A DM with Luno", detail: "Only the asker reads the answer" },
   { value: "channel", label: "#deal-acme", detail: "Tom, Marcus and Dana all read it" },
 ]
 
@@ -44,7 +44,7 @@ function names(list: string[]) {
 }
 
 /**
- * The permission check, run in the open. Pick who is asking and where; Muse works
+ * The permission check, run in the open. Pick who is asking and where; Luno works
  * out who will read the answer, checks every candidate source against every reader,
  * and answers only from what passed. Anything that fails is never read.
  */
@@ -144,7 +144,7 @@ export function PermissionLens() {
                   {question}
                 </p>
 
-                <ol className="mt-5" aria-label="What Muse checks">
+                <ol className="mt-5" aria-label="What Luno checks">
                   <Stage n={1} title="Who reads the answer" status={f.stages[0]}>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                       <span className="flex gap-1">

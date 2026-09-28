@@ -1,4 +1,4 @@
-# Contxt teardown — and what Muse should do differently
+# Contxt teardown — and what Luno should do differently
 
 _Written 2026-09-26, one day after Contxt was announced._
 
@@ -115,7 +115,7 @@ For each capability: what the user sees, what has to exist underneath, and where
 - **User sees:** @mention in Slack, cc on email, a text message, an MCP server for Claude or
   Cursor, maybe a browser extension.
 - **Underneath:** one conversation engine behind many adapters; each adapter maps its
-  identity to a Muse user and its audience to a permission scope.
+  identity to a Luno user and its audience to a permission scope.
 - **Hard parts:** iMessage has no general-purpose business API (Apple Messages for Business
   requires an approved provider; unofficial bridges are fragile). SMS in the US needs
   10DLC registration. Email needs SPF/DKIM/DMARC-verified senders before acting on anything.
@@ -138,7 +138,7 @@ For each capability: what the user sees, what has to exist underneath, and where
 ## 3. Where products like this usually fall short
 
 These are the predictable weak spots of a two-day-old product in this category. They are
-exactly where Muse can be better.
+exactly where Luno can be better.
 
 1. Permissions treated as a filter on results instead of a property of every derived
    artefact (summaries, timelines, facts).
@@ -150,7 +150,7 @@ exactly where Muse can be better.
 6. Memory that can’t be corrected — no way for a human to say “this is wrong, here is the
    right answer” and have it stick.
 
-## 4. What Muse should build — ranked
+## 4. What Luno should build — ranked
 
 Scored on user value × differentiation ÷ effort. “MVP” means in the first release.
 
@@ -159,7 +159,7 @@ Scored on user value × differentiation ÷ effort. “MVP” means in the first 
 | 1 | **Audience-aware answers** — in any shared context, only use sources every participant can open | The permission bug users will actually hit, in the multiplayer setting Contxt is betting on. A trust moat. | MVP |
 | 2 | **Answers with receipts** — every claim cited, hover to read the passage, “why this answer” panel | Trust and debuggability; turns wrong answers into fixable ones | MVP |
 | 3 | **Conflict detection** — flag when sources disagree, say which is newer and who owns the stale one | Knowledge quality compounds; nobody else closes this loop | MVP (basic), v1.1 (owner nudges) |
-| 4 | **Verified answers** — humans pin a canonical answer with an owner and an expiry; Muse prefers it and asks for re-verification when it expires | Human correction that sticks; the fix for #6 above | MVP |
+| 4 | **Verified answers** — humans pin a canonical answer with an owner and an expiry; Luno prefers it and asks for re-verification when it expires | Human correction that sticks; the fix for #6 above | MVP |
 | 5 | **Decision log, built automatically** — what was decided, by whom, when, why, with sources | “Why is it like this?” is the question memory products exist for | v1.1 |
 | 6 | **Commitment tracking** — “I’ll send it Friday” becomes a tracked promise with a polite follow-up | Proactivity that is obviously useful, not noisy | v1.1 |
 | 7 | **Catch-up** — “what changed on Atlas since I was out?” | High-frequency, personal, easy to demo | v1.1 |

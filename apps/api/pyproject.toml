@@ -1,7 +1,7 @@
 [project]
 name = "muse-api"
 version = "0.1.0"
-description = "Muse backend: API, ingestion workers and agent runtime."
+description = "Luno backend: API, ingestion workers and agent runtime."
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [

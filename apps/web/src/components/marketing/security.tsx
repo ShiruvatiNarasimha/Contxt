@@ -29,11 +29,11 @@ export function Security() {
             id="security-title"
             className="max-w-[20ch] font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.04] tracking-[-0.02em]"
           >
-            If you can’t open it, Muse won’t tell you about it.
+            If you can’t open it, Luno won’t tell you about it.
           </h2>
           <p className="mt-6 max-w-[40rem] text-[1.1875rem] leading-[1.55] text-ink-2">
             Permissions come from each source and are checked on every question, inside the search,
-            before anything is read. In a channel, Muse answers only from what everyone there can
+            before anything is read. In a channel, Luno answers only from what everyone there can
             open. Pick who’s asking, and where.
           </p>
         </div>
@@ -50,7 +50,7 @@ export function Security() {
           <Card
             className="md:col-span-2"
             title="Access follows the source, in minutes."
-            body="Leave a channel or lose a folder and Muse stops using it for you straight away. Nothing waits for a nightly sync, and nothing needs re-indexing."
+            body="Leave a channel or lose a folder and Luno stops using it for you straight away. Nothing waits for a nightly sync, and nothing needs re-indexing."
           >
             <Revocation />
           </Card>
@@ -79,12 +79,12 @@ export function Security() {
 
           <Card
             title="Nothing is sent without a yes."
-            body="Muse is read-only until you switch actions on. Anything that leaves the company needs a person, and every action is logged with who said yes."
+            body="Luno is read-only until you switch actions on. Anything that leaves the company needs a person, and every action is logged with who said yes."
           >
             <Log
               rows={[
                 ["10:32:07", "Marcus Oyelaran approved", "email → Jordan Lee (Acme)"],
-                ["10:33:02", "Muse flagged", "email from “Acme Accounts”"],
+                ["10:33:02", "Luno flagged", "email from “Acme Accounts”"],
                 ["14:10:44", "Tom Becker exported", "audit log, Sep 1–24"],
               ]}
             />
@@ -92,7 +92,7 @@ export function Security() {
 
           <Card
             title="You decide what it reads."
-            body="Exclude any channel, folder or person before a single message is read. Disconnect a source and everything Muse learned from it goes too."
+            body="Exclude any channel, folder or person before a single message is read. Disconnect a source and everything Luno learned from it goes too."
           >
             <dl className="divide-y divide-rule rounded-md border border-rule bg-paper-raised text-[13px]">
               <Rule

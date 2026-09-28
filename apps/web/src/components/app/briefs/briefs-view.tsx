@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils"
 
 import { AppIcon, TeamsMark } from "../common/logos"
 import { PageBody, PageHeader, Panel, PanelHeader, Pill } from "../common/page"
-import { Avatar, MuseMark } from "../common/person"
+import { Avatar, LunoMark } from "../common/person"
 import { useAppSession } from "../shell/session-context"
 
 const CHANNEL_ICON: Record<DeliveryChannel, React.ReactNode> = {
@@ -72,7 +72,7 @@ export function BriefsView({
           : "Dismissed",
       {
         description:
-          v === "less" ? "Muse lowers the weight for this kind, for you only." : undefined,
+          v === "less" ? "Luno lowers the weight for this kind, for you only." : undefined,
       },
     )
   }
@@ -81,7 +81,7 @@ export function BriefsView({
     <PageBody wide>
       <PageHeader
         title="Briefs"
-        description="Muse notices what’s about to go wrong and tells the one person who can fix it. Everything else waits, goes to whoever owns it, or never gets sent."
+        description="Luno notices what’s about to go wrong and tells the one person who can fix it. Everything else waits, goes to whoever owns it, or never gets sent."
       />
 
       <div className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -99,10 +99,10 @@ export function BriefsView({
             <div className="p-4">
               <div className="rounded-lg border border-rule bg-paper p-4">
                 <div className="flex items-center gap-2.5">
-                  <MuseMark size="md" />
+                  <LunoMark size="md" />
                   <div>
                     <p className="flex items-center gap-2 text-[13px] font-semibold">
-                      Muse <span className="text-ink-3">{CHANNEL_ICON[prefs.channel]}</span>
+                      Luno <span className="text-ink-3">{CHANNEL_ICON[prefs.channel]}</span>
                     </p>
                     <p className="font-mono text-[11px] text-ink-3">08:30</p>
                   </div>
@@ -176,7 +176,7 @@ export function BriefsView({
 
           <Panel>
             <PanelHeader
-              title="Everything Muse considered"
+              title="Everything Luno considered"
               meta={`${candidates.length} candidates · bar ${BAR.toFixed(2)}`}
             />
             <ol className="divide-y divide-rule">
@@ -305,7 +305,7 @@ export function BriefsView({
                 </div>
               </div>
               <div className="border-t border-rule pt-4">
-                <p className="text-[13px] font-medium">What Muse may bring up</p>
+                <p className="text-[13px] font-medium">What Luno may bring up</p>
                 <ul className="mt-2 divide-y divide-rule">
                   {NUDGE_KINDS.map((k) => (
                     <li key={k.kind} className="flex items-center justify-between gap-3 py-2">

@@ -1,7 +1,7 @@
 "use client"
 
 // Connecting a tool, as it would feel for real: the vendor’s consent screen, a choice
-// of what Muse may read (exclusions happen before anything is fetched), then the first
+// of what Luno may read (exclusions happen before anything is fetched), then the first
 // sync starting. Consent screens are simplified renditions, not the vendors’ own pages.
 import { ArrowRightIcon, CheckIcon, LockIcon } from "lucide-react"
 import { useState, useTransition } from "react"
@@ -15,7 +15,7 @@ import { setConnections } from "@/lib/demo/server-actions"
 import { cn } from "@/lib/utils"
 
 import { ConnectorLogo, GoogleG, MicrosoftLogo } from "../common/logos"
-import { MuseMark } from "../common/person"
+import { LunoMark } from "../common/person"
 
 type Step = "consent" | "scope" | "syncing"
 
@@ -92,7 +92,7 @@ function Flow({
     <>
       <DialogTitle className="sr-only">Connect {connector.name}</DialogTitle>
       <DialogDescription className="sr-only">
-        Authorize Muse, choose what it reads, and start the first sync.
+        Authorize Luno, choose what it reads, and start the first sync.
       </DialogDescription>
 
       {step === "consent" ? (
@@ -105,7 +105,7 @@ function Flow({
         />
       ) : step === "scope" ? (
         <div>
-          <Header connector={connector} title="Choose what Muse reads" />
+          <Header connector={connector} title="Choose what Luno reads" />
           <div className="max-h-[52vh] overflow-y-auto px-6 py-4">
             <p className="text-[13px] leading-relaxed text-ink-2">
               Anything you leave out is never fetched. You can change this later in Settings →
@@ -191,7 +191,7 @@ function Flow({
               <Line done={done}>Newest first, so today’s questions work within minutes</Line>
             </ul>
             <p className="mt-5 text-[13px] leading-relaxed text-ink-2">
-              You can close this. Muse keeps reading and answers from what it has so far; a full
+              You can close this. Luno keeps reading and answers from what it has so far; a full
               history takes up to a few hours.
             </p>
           </div>
@@ -259,18 +259,18 @@ function Consent({
     return (
       <div className="px-8 py-8">
         <div className="flex items-center justify-center gap-4">
-          <MuseMark size="lg" />
+          <LunoMark size="lg" />
           <span className="text-ink-3">⇄</span>
           <span className="inline-flex size-10 items-center justify-center rounded-lg bg-ink font-serif text-lg text-paper">
             {workspaceName.charAt(0)}
           </span>
         </div>
         <h3 className="mt-6 text-center text-xl font-bold tracking-[-0.01em]">
-          Muse is requesting permission to access the {workspaceName} Slack workspace
+          Luno is requesting permission to access the {workspaceName} Slack workspace
         </h3>
-        <p className="mt-6 text-sm font-semibold">What will Muse be able to view?</p>
+        <p className="mt-6 text-sm font-semibold">What will Luno be able to view?</p>
         <ScopeList scopes={connector.scopes.slice(0, 3)} />
-        <p className="mt-5 text-sm font-semibold">What will Muse be able to do?</p>
+        <p className="mt-5 text-sm font-semibold">What will Luno be able to do?</p>
         <ScopeList scopes={connector.scopes.slice(3)} />
         <div className="mt-8 grid grid-cols-2 gap-3">
           <button
@@ -301,12 +301,12 @@ function Consent({
         </div>
         <div className="px-8 py-7">
           <h3 className="text-[1.5rem] leading-tight">
-            Muse wants additional access to your Google Account
+            Luno wants additional access to your Google Account
           </h3>
           <p className="mt-3 inline-flex rounded-full border border-rule px-3 py-1 text-[13px]">
             {userEmail}
           </p>
-          <p className="mt-5 text-sm text-ink-2">Select what Muse can access</p>
+          <p className="mt-5 text-sm text-ink-2">Select what Luno can access</p>
           <ul className="mt-3 divide-y divide-rule border-y border-rule">
             {connector.scopes.map((s) => (
               <li key={s.label} className="flex items-start gap-3 py-3 text-sm">
@@ -321,7 +321,7 @@ function Consent({
             ))}
           </ul>
           <p className="mt-4 text-xs leading-relaxed text-ink-3">
-            Muse only reads. Gmail stays private to each mailbox owner, and Drive files keep their
+            Luno only reads. Gmail stays private to each mailbox owner, and Drive files keep their
             sharing.
           </p>
           <div className="mt-6 flex justify-end gap-2">
@@ -356,10 +356,10 @@ function Consent({
         <h3 className="mt-2 text-2xl font-semibold">Permissions requested</h3>
         <p className="mt-1 text-sm text-ink-3">Review for your organization</p>
         <div className="mt-4 flex items-center gap-3">
-          <MuseMark size="lg" />
+          <LunoMark size="lg" />
           <div>
-            <p className="text-sm font-semibold">Muse</p>
-            <p className="text-xs text-ink-3">muse.so · verified publisher</p>
+            <p className="text-sm font-semibold">Luno</p>
+            <p className="text-xs text-ink-3">luno.so · verified publisher</p>
           </div>
         </div>
         <p className="mt-5 text-sm">This app would like to:</p>
@@ -407,13 +407,13 @@ function Consent({
   return (
     <div className="px-8 py-8 text-center">
       <div className="flex items-center justify-center gap-4">
-        <MuseMark size="lg" />
+        <LunoMark size="lg" />
         <span className="font-mono text-ink-3">···</span>
         <span className="inline-flex size-10 items-center justify-center rounded-lg border border-rule bg-paper [&_svg]:size-6">
           <ConnectorLogo id={connector.id} />
         </span>
       </div>
-      <h3 className="mt-6 text-xl font-semibold">Authorize Muse to access {connector.name}</h3>
+      <h3 className="mt-6 text-xl font-semibold">Authorize Luno to access {connector.name}</h3>
       <p className="mt-1 text-sm text-ink-3">for the {workspaceName} workspace</p>
       <ul className="mx-auto mt-6 max-w-sm space-y-2 text-left text-sm">
         {connector.scopes.map((s) => (

@@ -32,7 +32,7 @@ function useConnectRest() {
         })
       }
       toast.success(`Connected ${missing.length} ${missing.length === 1 ? "tool" : "tools"}`, {
-        description: "Muse is reading them now, newest first.",
+        description: "Luno is reading them now, newest first.",
       })
       router.refresh()
     })

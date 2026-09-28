@@ -110,7 +110,7 @@ export const mail = {
     text: "Here’s the order form with SSO at the Team price. Legal is reviewing it on our side this week.",
   },
   message:
-    "Thanks Jordan — looping in Muse. Muse, log this on the Acme deal and remind me on Friday if they haven’t signed.",
+    "Thanks Jordan — looping in Luno. Luno, log this on the Acme deal and remind me on Friday if they haven’t signed.",
   reply:
     "Logged on the Acme deal in HubSpot. I’ll check at 9:00 on Friday and message you if the order form is still unsigned.",
   note: "Note on Acme — FY27 renewal",
@@ -190,7 +190,7 @@ export function phoneAt(t: number, picks: Pick[]) {
     typing: t >= P_TYPING && t < P_REPLY,
     replied: t >= P_REPLY,
     followUps,
-    /** Quick replies not used yet; hidden while Muse is still answering. */
+    /** Quick replies not used yet; hidden while Luno is still answering. */
     suggestions:
       t >= P_SUGGEST && !busy
         ? phone.followUps.filter((f) => !picks.some((p) => p.id === f.id)).map((f) => f.id)
@@ -205,15 +205,15 @@ export const terminal = {
   cwd: "~/src/edge-proxy",
   who: people.leo,
   prompt: "why did we turn off HTTP/2 on the edge proxy? can we turn it back on?",
-  intro: "I’ll check Muse for the history.",
+  intro: "I’ll check Luno for the history.",
   calls: [
     {
-      name: "muse · search",
+      name: "luno · search",
       args: "query: “HTTP/2 edge proxy disabled”",
       result: "4 results: PR #1893, INC-77 postmortem, 2 threads in #infra",
     },
     {
-      name: "muse · get_timeline",
+      name: "luno · get_timeline",
       args: "entity: “edge proxy”",
       result: "6 events, Mar 2 – Jul 22",
     },
@@ -224,7 +224,7 @@ export const terminal = {
   ],
   sources: "Sources: github #1893 · INC-77 postmortem · #infra, Jul 22",
   declined:
-    "Okay, I won’t use Muse. The config shows HTTP/2 is off, but not why, or whether it’s safe to turn back on.",
+    "Okay, I won’t use Luno. The config shows HTTP/2 is off, but not why, or whether it’s safe to turn back on.",
 }
 
 export type Choice = "yes" | "no" | null

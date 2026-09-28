@@ -1,6 +1,6 @@
 "use client"
 
-// The last step of setup: Muse reading for the first time. A pure function of time,
+// The last step of setup: Luno reading for the first time. A pure function of time,
 // like the landing page figures: counters, per-tool progress and a feed of what it’s
 // learning (links, decisions, conflicts, promises, permissions), then “ready”.
 import { ArrowRightIcon, CheckIcon } from "lucide-react"
@@ -8,7 +8,7 @@ import { AnimatePresence, domAnimation, LazyMotion, m, MotionConfig } from "moti
 import { useState } from "react"
 
 import { AppIcon, LogoTile } from "@/components/app/common/logos"
-import { MuseMark } from "@/components/app/common/person"
+import { LunoMark } from "@/components/app/common/person"
 import { easeOut, useTicker } from "@/lib/demo/hooks"
 import { connectorById, halcyonTools, type AppId, type ConnectorId } from "@/lib/demo/providers"
 import { usePrefersReducedMotion } from "@/components/marketing/live-demo/use-demo-clock"
@@ -166,12 +166,12 @@ export function Reading({
   if (tools.length === 0) {
     return (
       <section className="max-w-[640px] motion-safe:animate-rise-in">
-        <MuseMark size="lg" />
+        <LunoMark size="lg" />
         <h1 className="mt-6 font-serif text-[2.5rem] leading-[1.05] tracking-[-0.02em]">
           Nothing to read yet
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
-          You can finish now and connect tools from Connections. Muse answers only from what it can
+          You can finish now and connect tools from Connections. Luno answers only from what it can
           read, so until then it will mostly say it couldn’t find things.
         </p>
         <button
@@ -180,7 +180,7 @@ export function Reading({
           onClick={() => onFinish()}
           className="mt-8 inline-flex h-11 items-center gap-2 rounded-md bg-ink px-5 text-[15px] font-medium text-paper hover:opacity-90 disabled:opacity-60"
         >
-          Open Muse
+          Open Luno
           <ArrowRightIcon className="size-4" strokeWidth={2} />
         </button>
       </section>
@@ -192,7 +192,7 @@ export function Reading({
       <MotionConfig reducedMotion="user">
         <section className="motion-safe:animate-rise-in">
           <div className="flex items-center gap-3">
-            <MuseMark size="lg" />
+            <LunoMark size="lg" />
             <p className="flex items-center gap-2 font-mono text-[11px] tracking-[0.06em] text-ink-3 uppercase">
               {done ? (
                 <>
@@ -210,7 +210,7 @@ export function Reading({
             className="mt-5 font-serif text-[2.25rem] leading-[1.05] tracking-[-0.02em] sm:text-[2.75rem]"
             aria-live="polite"
           >
-            {done ? "Muse is ready." : "Muse is reading, newest first."}
+            {done ? "Luno is ready." : "Luno is reading, newest first."}
           </h1>
           <p className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-ink-2">
             {done
@@ -266,7 +266,7 @@ export function Reading({
 
             <div className="flex min-h-[420px] flex-col rounded-lg border border-rule bg-paper-raised">
               <div className="flex items-center justify-between border-b border-rule px-4 py-3">
-                <p className="text-[13px] font-semibold">What Muse is learning</p>
+                <p className="text-[13px] font-semibold">What Luno is learning</p>
                 <p className="font-mono text-[11px] text-ink-3 tabular-nums">
                   {feed.length + skip.length} events
                 </p>
@@ -331,7 +331,7 @@ export function Reading({
                       Ask your first question
                     </p>
                     <p className="mt-1 text-[13px] text-ink-3">
-                      These already have answers in what Muse just read.
+                      These already have answers in what Luno just read.
                     </p>
                   </div>
                   <button
@@ -340,7 +340,7 @@ export function Reading({
                     onClick={() => onFinish()}
                     className="inline-flex h-11 shrink-0 items-center gap-2 rounded-md bg-ink px-5 text-[15px] font-medium text-paper shadow-[0_8px_20px_-10px_rgb(21_20_18/0.5)] hover:opacity-90 disabled:opacity-60"
                   >
-                    {pending ? "Opening…" : "Open Muse"}
+                    {pending ? "Opening…" : "Open Luno"}
                     <ArrowRightIcon className="size-4" strokeWidth={2} />
                   </button>
                 </div>

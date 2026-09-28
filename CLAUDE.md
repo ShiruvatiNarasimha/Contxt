@@ -1,6 +1,6 @@
-# Muse
+# Luno
 
-Shared memory for companies: Muse connects to Slack, Google Workspace, Linear and more,
+Shared memory for companies: Luno connects to Slack, Google Workspace, Linear and more,
 remembers who decided what and why, answers with citations, and proposes follow-up actions —
 always within each source’s permissions. The build plan is `docs/PLAN.md`.
 
@@ -25,7 +25,7 @@ make db-revision m="…"          # autogenerate a migration (then review it by 
 make dev-api / dev-web          # :8000 (docs at /docs) and :3000
 make test / lint / typecheck / fmt
 make check                      # everything CI runs, plus migration drift
-pnpm --filter @muse/web shots   # screenshots at 390/768/1440 + horizontal-overflow check
+pnpm --filter @luno/web shots   # screenshots at 390/768/1440 + horizontal-overflow check
 ```
 
 ## How to work here

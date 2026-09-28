@@ -1,7 +1,7 @@
 "use client"
 
 // A simulated identity-provider sign-in: account chooser, then the consent screen,
-// then back to Muse. Nothing leaves the browser and no password is ever asked for;
+// then back to Luno. Nothing leaves the browser and no password is ever asked for;
 // the real product hands this to WorkOS AuthKit.
 import { ArrowLeftIcon, CircleUserRoundIcon, InfoIcon, UserPlusIcon } from "lucide-react"
 import { useState } from "react"
@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { cn } from "@/lib/utils"
 
 import { GoogleG, MicrosoftLogo } from "../app/common/logos"
-import { MuseMark } from "../app/common/person"
+import { LunoMark } from "../app/common/person"
 
 export type Identity = { name: string; email: string }
 
@@ -89,7 +89,7 @@ export function OAuthDialog({
           Sign in with {google ? "Google" : "Microsoft"}
         </DialogTitle>
         <DialogDescription className="sr-only">
-          Choose an account to continue to Muse. This is a simulated sign-in.
+          Choose an account to continue to Luno. This is a simulated sign-in.
         </DialogDescription>
 
         {google ? (
@@ -99,7 +99,7 @@ export function OAuthDialog({
                 title="Choose an account"
                 subtitle={
                   <>
-                    to continue to <span className="font-medium text-google">Muse</span>
+                    to continue to <span className="font-medium text-google">Luno</span>
                   </>
                 }
               >
@@ -134,7 +134,7 @@ export function OAuthDialog({
                 </ul>
                 <p className="mt-6 text-xs leading-relaxed text-ink-3">
                   To continue, Google will share your name, email address and profile picture with
-                  Muse. Muse’s privacy policy and terms of service say how it uses them.
+                  Luno. Luno’s privacy policy and terms of service say how it uses them.
                 </p>
               </TwoCol>
             ) : step === "another" ? (
@@ -142,7 +142,7 @@ export function OAuthDialog({
                 title="Use another account"
                 subtitle={
                   <>
-                    to continue to <span className="font-medium text-google">Muse</span>
+                    to continue to <span className="font-medium text-google">Luno</span>
                   </>
                 }
               >
@@ -157,10 +157,10 @@ export function OAuthDialog({
               </TwoCol>
             ) : step === "consent" ? (
               <TwoCol
-                title="Muse wants to access your Google Account"
+                title="Luno wants to access your Google Account"
                 subtitle={<AccountChip identity={identity} />}
               >
-                <p className="text-sm text-ink-2">This will allow Muse to:</p>
+                <p className="text-sm text-ink-2">This will allow Luno to:</p>
                 <ul className="mt-3 space-y-3 text-sm">
                   {[
                     "See your name and profile picture",
@@ -177,9 +177,9 @@ export function OAuthDialog({
                     </li>
                   ))}
                 </ul>
-                <p className="mt-5 text-sm font-medium">Make sure you trust Muse</p>
+                <p className="mt-5 text-sm font-medium">Make sure you trust Luno</p>
                 <p className="mt-1 text-xs leading-relaxed text-ink-3">
-                  You may be sharing sensitive info with this site or app. Muse asks for Gmail,
+                  You may be sharing sensitive info with this site or app. Luno asks for Gmail,
                   Drive and Calendar separately, only when you connect them.
                 </p>
                 <div className="mt-6 flex justify-end gap-2">
@@ -208,7 +208,7 @@ export function OAuthDialog({
             {step === "choose" ? (
               <>
                 <h2 className="text-2xl font-semibold">Pick an account</h2>
-                <p className="mt-1 text-sm text-ink-3">to continue to Muse</p>
+                <p className="mt-1 text-sm text-ink-3">to continue to Luno</p>
                 <ul className="mt-5 divide-y divide-rule border-y border-rule">
                   <li>
                     <button
@@ -245,7 +245,7 @@ export function OAuthDialog({
             ) : step === "another" ? (
               <>
                 <h2 className="text-2xl font-semibold">Sign in</h2>
-                <p className="mt-1 text-sm text-ink-3">to continue to Muse</p>
+                <p className="mt-1 text-sm text-ink-3">to continue to Luno</p>
                 <div className="mt-5">
                   <AnotherAccount
                     draft={draft}
@@ -262,10 +262,10 @@ export function OAuthDialog({
                 <p className="text-sm text-ink-3">{identity.email}</p>
                 <h2 className="mt-2 text-2xl font-semibold">Permissions requested</h2>
                 <div className="mt-4 flex items-center gap-3">
-                  <MuseMark size="lg" />
+                  <LunoMark size="lg" />
                   <div>
-                    <p className="text-sm font-semibold">Muse</p>
-                    <p className="text-xs text-ink-3">muse.so</p>
+                    <p className="text-sm font-semibold">Luno</p>
+                    <p className="text-xs text-ink-3">luno.so</p>
                   </div>
                 </div>
                 <p className="mt-5 text-sm">This app would like to:</p>
@@ -440,8 +440,8 @@ function AnotherAccount({
 function Signing({ identity }: { identity: Identity }) {
   return (
     <div role="status" className="flex flex-col items-center py-10 text-center">
-      <MuseMark size="lg" />
-      <p className="mt-5 font-serif text-2xl tracking-[-0.01em]">Signing you in to Muse</p>
+      <LunoMark size="lg" />
+      <p className="mt-5 font-serif text-2xl tracking-[-0.01em]">Signing you in to Luno</p>
       <p className="mt-2 text-sm text-ink-3">{identity.email}</p>
       <span
         aria-hidden

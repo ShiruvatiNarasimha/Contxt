@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils"
 import { people, type Person } from "../../demo-data"
 import { Answer } from "../../live-demo/conversation"
 import { ToolIcon } from "../../live-demo/tool-icon"
-import { Mention, MessageMeta, MuseAvatar, PersonAvatar } from "../../primitives"
+import { Mention, MessageMeta, LunoAvatar, PersonAvatar } from "../../primitives"
 import { Playback } from "../chrome"
 import { useFollow } from "../use-follow"
 import { usePlayhead } from "../use-playhead"
@@ -49,7 +49,7 @@ type ActionState = "idle" | "working" | "done" | "dismissed"
 
 /**
  * #deal-acme, the way it looks in Slack: workspace rail, sidebar, channel, composer.
- * Marcus types, Muse reads three sources and answers in the channel — from what all
+ * Marcus types, Luno reads three sources and answers in the channel — from what all
  * three members can open — and the reader can take the action it offers.
  */
 export function SlackApp() {
@@ -123,14 +123,14 @@ export function SlackApp() {
                   <AnimatePresence initial={false}>
                     {f.sent ? (
                       <Message key="question" author={slack.asker} time="9:12" animate>
-                        <Mention>@Muse</Mention> {slack.question}
+                        <Mention>@Luno</Mention> {slack.question}
                       </Message>
                     ) : null}
                     {f.working ? (
                       <m.li key="working" {...enter} exit={{ opacity: 0 }} className="flex gap-3">
-                        <MuseAvatar />
+                        <LunoAvatar />
                         <div className="min-w-0">
-                          <MessageMeta name="Muse" time="9:12" app />
+                          <MessageMeta name="Luno" time="9:12" app />
                           <p className="mt-0.5 text-sm">
                             <span className="shimmer-text">{slack.status}</span>
                           </p>
@@ -139,9 +139,9 @@ export function SlackApp() {
                     ) : null}
                     {f.answerChars > 0 ? (
                       <m.li key="answer" {...enter} className="flex gap-3">
-                        <MuseAvatar />
+                        <LunoAvatar />
                         <div className="min-w-0 flex-1">
-                          <MessageMeta name="Muse" time="9:12" app />
+                          <MessageMeta name="Luno" time="9:12" app />
                           <Answer
                             blocks={slack.answer}
                             chars={f.answerChars}
@@ -274,7 +274,7 @@ function Sidebar() {
         ))}
       </SideGroup>
       <SideGroup label="Apps">
-        <SideItem icon={<MuseAvatar size="sm" />}>Muse</SideItem>
+        <SideItem icon={<LunoAvatar size="sm" />}>Luno</SideItem>
       </SideGroup>
     </div>
   )
@@ -509,7 +509,7 @@ function Composer({ typed }: { typed: number }) {
         <p className="min-h-9 px-3 py-2 text-sm leading-5">
           {typed > 0 ? (
             <>
-              <Mention>@Muse</Mention> {text}
+              <Mention>@Luno</Mention> {text}
               <span className="ml-px inline-block h-[1.1em] w-px translate-y-[0.2em] animate-pulse bg-ink" />
             </>
           ) : (

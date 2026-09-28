@@ -22,7 +22,7 @@ export function BillingSettings() {
     <div>
       <SettingsHeader
         title="Plan & billing"
-        description="Seats are counted from people who asked Muse at least once in the month."
+        description="Seats are counted from people who asked Luno at least once in the month."
         actions={
           <button
             type="button"

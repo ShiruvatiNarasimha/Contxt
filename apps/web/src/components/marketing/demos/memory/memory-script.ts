@@ -1,6 +1,6 @@
-// The memory engine: what Muse does before anyone asks. Five moments in the life of Atlas,
+// The memory engine: what Luno does before anyone asks. Five moments in the life of Atlas,
 // each read once, linked to what it mentions, turned into dated facts and
-// reconciled with what Muse already knew.
+// reconciled with what Luno already knew.
 //
 // The figure is a pure function of time: memoryAt(t) says which moment is being
 // read, how far each stage has got, and what the memory looks like so far. All of
@@ -11,7 +11,7 @@ import type { Status } from "../../live-demo/timeline"
 
 export type EntityKind = "project" | "person" | "date" | "customer" | "topic" | "ticket"
 
-/** Plain text, or a span Muse recognises as something it keeps track of. */
+/** Plain text, or a span Luno recognises as something it keeps track of. */
 export type Span = string | { text: string; kind: EntityKind; entity: string }
 
 export type FactStatus = "decided" | "proposed" | "open" | "done"
@@ -42,7 +42,7 @@ export type Moment = {
   /** Short date for the timeline. */
   date: string
   author: Person
-  /** Who can open the source, and so who can ever see what Muse learns from it. */
+  /** Who can open the source, and so who can ever see what Luno learns from it. */
   audience: string
   text: Span[]
   facts: Fact[]
@@ -326,7 +326,7 @@ export function memoryAt(t: number): MemoryFrame {
   }
 }
 
-/** What Muse knows about Atlas once the first `count` moments are in memory. */
+/** What Luno knows about Atlas once the first `count` moments are in memory. */
 export function atlasAfter(count: number) {
   const known = moments.slice(0, count)
   const facts = known.flatMap((m) => m.facts)

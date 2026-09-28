@@ -29,7 +29,7 @@ const KIND_LABEL: Record<Entity["kind"], string> = {
 
 type FactState = "current" | "was" | "proposed" | "open" | "done" | "disputed"
 
-/** What was true on `asOf`, from what Muse could have known by then. */
+/** What was true on `asOf`, from what Luno could have known by then. */
 function factsAsOf(facts: Fact[], asOf: string, docs: Record<string, DocMeta>) {
   const known = facts.filter(
     (f) => (docs[f.source]?.date.slice(0, 10) ?? "9999") <= asOf && f.from <= asOf,
@@ -122,7 +122,7 @@ export function EntityView({ entity, docs }: { entity: Entity; docs: Record<stri
         </div>
       </div>
 
-      {/* Time travel: scrub to any day and see what Muse knew then. */}
+      {/* Time travel: scrub to any day and see what Luno knew then. */}
       <Panel className="mt-8">
         <PanelHeader
           title="What we knew"

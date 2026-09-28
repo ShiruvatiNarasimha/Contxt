@@ -1,4 +1,4 @@
-// The brief engine: everything Muse could have told Priya on Thursday, Sep 24, and the
+// The brief engine: everything Luno could have told Priya on Thursday, Sep 24, and the
 // rules that decide what actually reaches her (docs/architecture.md §14):
 // a score, a bar nothing below gets sent, her daily limit, her quiet hours, and
 // sending things to whoever owns them. Pure: selectBrief() is what the figure shows.

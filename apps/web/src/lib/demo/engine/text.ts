@@ -8,7 +8,7 @@ const STOPWORDS = new Set(
     "having how i if in into is it its it’s just me my of on or our ours please should so some " +
     "tell than that the their them then there these they this those to too us was we were what " +
     "when where which while who whom why will with would you your yours about any anything " +
-    "muse hey hi know give show let get got need needs want wants find look looking still also " +
+    "luno hey hi know give show let get got need needs want wants find look looking still also " +
     "again right now there’s thats that’s whats what’s"
   ).split(" "),
 )

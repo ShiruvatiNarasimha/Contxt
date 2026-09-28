@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest"
 import { proxy } from "./proxy"
 
 const enc = (v: unknown) => encodeURIComponent(JSON.stringify(v))
-const session = `muse_session=${enc({ name: "Tom Becker", email: "tom@halcyon.io", provider: "google", signedInAt: 1 })}`
-const workspace = `muse_workspace=${enc({ name: "Halcyon", slug: "halcyon", region: "us", size: "101–500", role: "COO", uses: [], createdAt: 1 })}`
+const session = `luno_session=${enc({ name: "Tom Becker", email: "tom@halcyon.io", provider: "google", signedInAt: 1 })}`
+const workspace = `luno_workspace=${enc({ name: "Halcyon", slug: "halcyon", region: "us", size: "101–500", role: "COO", uses: [], createdAt: 1 })}`
 
 function request(
   path: string,

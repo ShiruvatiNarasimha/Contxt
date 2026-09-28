@@ -1,4 +1,4 @@
-// Marks for the tools Muse reads from, used only to say which tool something came
+// Marks for the tools Luno reads from, used only to say which tool something came
 // from or can connect to. Simple Icons marks come from components/marketing/brand-icons;
 // tools Simple Icons doesn’t carry (Microsoft’s, Google’s “G”, a few others) are drawn
 // here as simplified glyphs in the vendor’s colour, not reproductions of their logos.

@@ -92,7 +92,7 @@ export function approve(id: string, by: "you" | "rule" = "you") {
     const result = `${DONE_TEXT[action.kind]} · ${action.target}`
     setStatus(id, "succeeded", by, result)
     addAudit({
-      actor: "muse",
+      actor: "luno",
       verb: "executed",
       object: action.target,
       category: "action",

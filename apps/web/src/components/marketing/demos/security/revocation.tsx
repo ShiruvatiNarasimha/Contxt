@@ -12,7 +12,7 @@ import { usePlayhead } from "../use-playhead"
 // no longer draws on it. Nothing is re-indexed: only her access is rebuilt.
 const steps = [
   { time: "14:02:10", text: "Dana leaves #deal-acme", where: "in Slack" },
-  { time: "14:02:11", text: "Muse hears about it", where: "Slack event" },
+  { time: "14:02:11", text: "Luno hears about it", where: "Slack event" },
   { time: "14:02:40", text: "Dana’s access is rebuilt", where: "nothing re-indexed" },
   { time: "14:03:05", text: "Dana asks about Acme; #deal-acme isn’t used", where: "next answer" },
 ]

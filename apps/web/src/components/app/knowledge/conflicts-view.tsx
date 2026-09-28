@@ -31,7 +31,7 @@ export function ConflictsView({
     <PageBody>
       <PageHeader
         title="Conflicts"
-        description="When sources disagree, Muse works out which is current (newer, and from whoever owns the subject), answers from it, and asks the owner of the stale one to fix it."
+        description="When sources disagree, Luno works out which is current (newer, and from whoever owns the subject), answers from it, and asks the owner of the stale one to fix it."
       />
       <p className="mt-6 font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">
         Open · {open.length}
@@ -175,7 +175,7 @@ function ConflictCard({
           {asked ? (
             <span className="inline-flex items-center gap-1.5 text-[13px] text-ok">
               <CheckIcon className="size-3.5" strokeWidth={2.5} /> Asked {owner} {ago(record!.at)}.
-              Muse re-checks when the page changes.
+              Luno re-checks when the page changes.
             </span>
           ) : (
             <button

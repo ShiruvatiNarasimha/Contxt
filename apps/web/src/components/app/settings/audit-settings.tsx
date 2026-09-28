@@ -30,8 +30,8 @@ export function AuditSettings() {
   const [query, setQuery] = useState("")
   const events = [...session, ...auditEvents]
   const actor = (a: string) =>
-    a === "muse"
-      ? "Muse"
+    a === "luno"
+      ? "Luno"
       : a === "rule"
         ? "A workspace rule"
         : (people[a as keyof typeof people]?.name ?? a)
@@ -63,7 +63,7 @@ export function AuditSettings() {
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }))
     const a = document.createElement("a")
     a.href = url
-    a.download = "muse-audit-log.csv"
+    a.download = "luno-audit-log.csv"
     a.click()
     URL.revokeObjectURL(url)
     addAudit({

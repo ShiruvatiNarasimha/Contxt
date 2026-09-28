@@ -52,5 +52,5 @@ What “tested” means in this repo. Every milestone’s acceptance criteria as
 - [ ] New behaviour has tests at the lowest layer that can prove it.
 - [ ] Permission-sensitive changes include property-based tests.
 - [ ] Prompt/model/retrieval changes include an eval run summary in the PR description.
-- [ ] UI changes include screenshots at 390px and 1440px (`pnpm --filter @muse/web shots`).
+- [ ] UI changes include screenshots at 390px and 1440px (`pnpm --filter @luno/web shots`).
 - [ ] Docs updated if behaviour, config or architecture changed.

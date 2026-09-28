@@ -75,7 +75,7 @@ export function Composer({
       )}
     >
       <label htmlFor="ask-input" className="sr-only">
-        Ask Muse
+        Ask Luno
       </label>
       <textarea
         id="ask-input"
@@ -134,7 +134,7 @@ export function Composer({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-80">
               <DropdownMenuLabel className="text-xs leading-relaxed font-normal text-ink-3">
-                Who will read the answer. Muse uses only what every reader can open.
+                Who will read the answer. Luno uses only what every reader can open.
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <AudienceItem
@@ -196,7 +196,7 @@ export function Composer({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-80">
               <DropdownMenuLabel className="text-xs leading-relaxed font-normal text-ink-3">
-                Admins can preview Muse as someone else, to check what their access allows. Nothing
+                Admins can preview Luno as someone else, to check what their access allows. Nothing
                 is sent to them.
               </DropdownMenuLabel>
               <DropdownMenuSeparator />

@@ -11,7 +11,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { connectedIds, peopleFor, readSession } from "@/lib/demo/session"
 
 export const metadata: Metadata = {
-  title: { default: "Muse", template: "%s · Muse" },
+  title: { default: "Luno", template: "%s · Luno" },
   robots: { index: false },
 }
 

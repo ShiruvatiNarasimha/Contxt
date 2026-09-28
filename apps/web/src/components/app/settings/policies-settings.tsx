@@ -21,7 +21,7 @@ export function PoliciesSettings() {
     <div>
       <SettingsHeader
         title="Action policies"
-        description="What Muse may do on its own. By default it drafts and waits. “Automatic inside” only ever applies when every recipient is inside the company."
+        description="What Luno may do on its own. By default it drafts and waits. “Automatic inside” only ever applies when every recipient is inside the company."
       />
       <div className="mt-5 overflow-x-auto rounded-lg border border-rule bg-paper-raised">
         <table className="w-full min-w-[620px] text-[13px]">
@@ -66,8 +66,8 @@ export function PoliciesSettings() {
                                   ? "Anything that reaches outside the company still needs a person."
                                   : "New proposals of this kind run as soon as they’re made."
                                 : v === "off"
-                                  ? "Muse won’t propose this kind of action."
-                                  : "Muse drafts and waits for a yes.",
+                                  ? "Luno won’t propose this kind of action."
+                                  : "Luno drafts and waits for a yes.",
                           },
                         )
                       }}

@@ -47,14 +47,14 @@ function Items() {
 }
 
 /**
- * The tools Muse reads from, on a slow endless loop. Pure CSS: two identical lists
+ * The tools Luno reads from, on a slow endless loop. Pure CSS: two identical lists
  * slide left by exactly one list’s width, so the seam never shows. Hovering pauses it,
  * the toggle stops it for keyboard users, and with reduced motion it’s a still, wrapped
  * row. Screen readers get the list once; the copy that closes the loop is hidden.
  */
 export function SourcesLine() {
   return (
-    <section aria-label="Tools Muse reads from" className="border-y border-rule bg-paper-raised">
+    <section aria-label="Tools Luno reads from" className="border-y border-rule bg-paper-raised">
       <Container className="grid grid-cols-12 items-center gap-x-4 gap-y-5 py-7 sm:gap-x-8">
         <div className="col-span-12 lg:col-span-3">
           <p className="font-mono text-xs tracking-[0.08em] text-ink-3 uppercase">Reads from</p>

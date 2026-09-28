@@ -77,7 +77,7 @@ const ACTIVITY: Partial<Record<Connector["id"], { at: string; text: string }[]>>
     { at: "2026-09-23T00:00", text: "Gmail push watch renewed for 118 mailboxes" },
   ],
   linear: [
-    { at: "2026-09-24T08:31", text: "Webhook · ATL-224 created (by Muse, under a workspace rule)" },
+    { at: "2026-09-24T08:31", text: "Webhook · ATL-224 created (by Luno, under a workspace rule)" },
     { at: "2026-09-23T14:21", text: "Webhook · ATL-212 moved to In review" },
   ],
   github: [
@@ -252,7 +252,7 @@ export function ConnectionDetail({ connector }: { connector: Connector }) {
           {connector.streams.length ? (
             <Panel>
               <PanelHeader
-                title="What Muse reads"
+                title="What Luno reads"
                 meta={`${connector.streams.filter((s) => s.state !== "never" && included[s.name]).length} included`}
               />
               <ul className="divide-y divide-rule">
@@ -288,7 +288,7 @@ export function ConnectionDetail({ connector }: { connector: Connector }) {
                           })
                           toast(v ? `${s.name} included` : `${s.name} excluded`, {
                             description: v
-                              ? "Muse starts reading it now."
+                              ? "Luno starts reading it now."
                               : "Nothing from it is fetched, and what was read is purged.",
                           })
                         }}
@@ -326,7 +326,7 @@ export function ConnectionDetail({ connector }: { connector: Connector }) {
           {connector.actions?.length ? (
             <Panel>
               <PanelHeader
-                title="What Muse can propose here"
+                title="What Luno can propose here"
                 meta="always after approval or a rule"
               />
               <ul className="flex flex-wrap gap-2 px-4 py-3.5">
@@ -385,7 +385,7 @@ export function ConnectionDetail({ connector }: { connector: Connector }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect {connector.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Muse deletes everything it learned from {connector.name}:{" "}
+              Luno deletes everything it learned from {connector.name}:{" "}
               {connector.documents.toLocaleString("en-US")} documents, their chunks and embeddings,
               facts that only they supported, and the raw payloads. The purge is written to the
               audit log with counts.

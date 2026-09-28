@@ -24,7 +24,7 @@ import { connectors } from "@/lib/demo/providers"
 import { setState, useStore } from "@/lib/demo/store"
 
 import { ConnectorLogo } from "../common/logos"
-import { MuseMark } from "../common/person"
+import { LunoMark } from "../common/person"
 import { knowledgeNav, primaryNav, workspaceNav } from "./nav"
 import { useAppSession } from "./session-context"
 
@@ -55,10 +55,10 @@ export function CommandMenu() {
     }
     const onOpen = () => setOpen(true)
     window.addEventListener("keydown", onKey)
-    window.addEventListener("muse:command", onOpen)
+    window.addEventListener("luno:command", onOpen)
     return () => {
       window.removeEventListener("keydown", onKey)
-      window.removeEventListener("muse:command", onOpen)
+      window.removeEventListener("luno:command", onOpen)
     }
   }, [router, base])
 
@@ -78,19 +78,19 @@ export function CommandMenu() {
       >
         <DialogTitle className="sr-only">Search or ask</DialogTitle>
         <DialogDescription className="sr-only">
-          Jump to a page, an entity or a conversation, or ask Muse.
+          Jump to a page, an entity or a conversation, or ask Luno.
         </DialogDescription>
         <Command className="bg-transparent [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:tracking-[0.08em] [&_[cmdk-group-heading]]:text-ink-3 [&_[cmdk-group-heading]]:uppercase">
           <CommandInput
             value={query}
             onValueChange={setQuery}
-            placeholder="Search, jump to a page, or ask Muse…"
+            placeholder="Search, jump to a page, or ask Luno…"
             className="h-12 text-[15px]"
           />
           <CommandList className="max-h-[420px]">
             {!query.trim() ? (
               <>
-                <CommandGroup heading="Ask Muse">
+                <CommandGroup heading="Ask Luno">
                   {SUGGESTED.map((q) => (
                     <CommandItem
                       key={q}
@@ -98,7 +98,7 @@ export function CommandMenu() {
                       onSelect={() => go(askHref(q))}
                       className="gap-3"
                     >
-                      <MuseMark size="xs" />
+                      <LunoMark size="xs" />
                       {q}
                     </CommandItem>
                   ))}
@@ -194,14 +194,14 @@ export function CommandMenu() {
             </CommandGroup>
             {query.trim() ? (
               // Last, so a matching page or command wins Enter; asking is the fallback.
-              <CommandGroup heading="Ask Muse" forceMount>
+              <CommandGroup heading="Ask Luno" forceMount>
                 <CommandItem
                   value={`ask ${query}`}
                   forceMount
                   onSelect={() => go(askHref(query.trim()))}
                   className="gap-3 py-2.5"
                 >
-                  <MuseMark size="sm" />
+                  <LunoMark size="sm" />
                   <span className="flex-1 truncate">
                     Ask “<span className="font-medium">{query.trim()}</span>”
                   </span>

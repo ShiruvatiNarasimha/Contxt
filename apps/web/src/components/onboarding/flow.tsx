@@ -1,6 +1,6 @@
 "use client"
 
-// First run: about you → workspace → connect tools → privacy → invite → Muse reads.
+// First run: about you → workspace → connect tools → privacy → invite → Luno reads.
 // Each step is small and skippable where a real product would let you skip it; the
 // workspace is created only at the end, so backing out leaves nothing half-made.
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, LockIcon, PlusIcon, XIcon } from "lucide-react"
@@ -29,7 +29,7 @@ const STEPS = [
   { key: "connect", title: "Connect tools" },
   { key: "privacy", title: "Privacy" },
   { key: "invite", title: "Invite your team" },
-  { key: "reading", title: "Muse reads" },
+  { key: "reading", title: "Luno reads" },
 ] as const
 
 type StepKey = (typeof STEPS)[number]["key"]
@@ -112,7 +112,7 @@ export function OnboardingFlow({
       const result = await setConnections({ connect: missing })
       setConnected(result.connected)
       toast.success(`Connected ${missing.length} tools`, {
-        description: "Muse is reading them now, newest first.",
+        description: "Luno is reading them now, newest first.",
       })
     })
   }
@@ -169,7 +169,7 @@ export function OnboardingFlow({
       <header className="sticky top-0 z-20 border-b border-rule bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-4 px-5 sm:px-8">
           <Link href="/" className="font-serif text-[1.5rem] leading-none tracking-[-0.025em]">
-            Muse
+            Luno
           </Link>
           <p className="font-mono text-[11px] tracking-[0.06em] text-ink-3 uppercase">
             Step {index + 1} of {STEPS.length} · {STEPS[index].title}
@@ -232,7 +232,7 @@ export function OnboardingFlow({
           {step === "you" ? (
             <Step
               title={`Welcome, ${firstName(name) || "there"}.`}
-              lead="Two questions so Muse knows who it’s working for. It uses your role to decide what’s worth interrupting you about."
+              lead="Two questions so Luno knows who it’s working for. It uses your role to decide what’s worth interrupting you about."
             >
               <Field label="Your name">
                 <input
@@ -250,7 +250,7 @@ export function OnboardingFlow({
                   className={inputClass}
                 />
               </Field>
-              <Field label="What should Muse help with first?">
+              <Field label="What should Luno help with first?">
                 <div className="flex flex-wrap gap-2">
                   {USES.map((u) => {
                     const on = uses.includes(u)
@@ -293,7 +293,7 @@ export function OnboardingFlow({
               </Field>
               <Field label="Workspace address">
                 <div className="flex h-11 items-center rounded-md border border-rule-strong bg-paper-sunken px-3.5 font-mono text-[13px] text-ink-3">
-                  muse.so/<span className="text-ink">{slugify(company || "workspace")}</span>
+                  luno.so/<span className="text-ink">{slugify(company || "workspace")}</span>
                 </div>
               </Field>
               <Field label="Team size">
@@ -316,7 +316,7 @@ export function OnboardingFlow({
               </Field>
               <Field
                 label="Where your data lives"
-                hint="Chosen once. Everything Muse stores for you stays in this region."
+                hint="Chosen once. Everything Luno stores for you stays in this region."
               >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {(
@@ -355,7 +355,7 @@ export function OnboardingFlow({
           ) : step === "connect" ? (
             <Step
               title="Connect the tools your team uses"
-              lead="Muse reads each one with the permissions it already has. Start with where decisions happen; you can add more any time."
+              lead="Luno reads each one with the permissions it already has. Start with where decisions happen; you can add more any time."
               wide
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -405,7 +405,7 @@ export function OnboardingFlow({
             </Step>
           ) : step === "privacy" ? (
             <Step
-              title="Decide what Muse never reads"
+              title="Decide what Luno never reads"
               lead="Exclusions apply before anything is fetched, and again at search time. People can add their own later."
             >
               <ul className="divide-y divide-rule rounded-lg border border-rule bg-paper-raised">
@@ -491,7 +491,7 @@ export function OnboardingFlow({
           ) : step === "invite" ? (
             <Step
               title="Invite your team"
-              lead="Muse gets more useful with every person who asks it things. Invitations go out when you finish; each person connects their own email."
+              lead="Luno gets more useful with every person who asks it things. Invitations go out when you finish; each person connects their own email."
             >
               <p className="font-mono text-[11px] tracking-[0.06em] text-ink-3 uppercase">
                 From your directory

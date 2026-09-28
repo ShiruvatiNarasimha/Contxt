@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type UIEv
 
 import { cn } from "@/lib/utils"
 
-import { MuseAvatar, PersonAvatar } from "../primitives"
+import { LunoAvatar, PersonAvatar } from "../primitives"
 import { ChannelHeader, Composer, Messages, type Approval } from "./conversation"
 import { Inspector } from "./inspector"
 import { scenarios } from "./scenarios"
@@ -79,7 +79,7 @@ export function LiveDemo() {
           {(
             [
               ["chat", "Conversation"],
-              ["inside", "Inside Muse"],
+              ["inside", "Inside Luno"],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -138,7 +138,7 @@ export function LiveDemo() {
             </section>
 
             <aside
-              aria-label="Inside Muse"
+              aria-label="Inside Luno"
               className={cn(
                 "min-h-0 border-rule lg:block lg:border-l",
                 panel === "inside" ? "block" : "hidden",
@@ -201,8 +201,8 @@ function Sidebar({ active, onPick }: { active: number; onPick: (i: number) => vo
         <SidebarGroup label="Direct messages">
           {dms.map(({ s, i }) => (
             <SidebarItem key={s.id} active={active === i} onClick={() => onPick(i)}>
-              <MuseAvatar size="sm" />
-              Muse
+              <LunoAvatar size="sm" />
+              Luno
             </SidebarItem>
           ))}
         </SidebarGroup>

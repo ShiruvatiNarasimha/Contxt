@@ -13,7 +13,7 @@ import {
   updateConversation,
   updateMessage,
   type Conversation,
-  type MuseMessage,
+  type LunoMessage,
 } from "./store"
 
 const controllers = new Map<string, AbortController>()
@@ -27,10 +27,10 @@ export type AskOptions = {
   instant?: boolean
 }
 
-function emptyMessage(question: string): MuseMessage {
+function emptyMessage(question: string): LunoMessage {
   return {
     id: uid("msg"),
-    role: "muse",
+    role: "luno",
     at: demoNow(),
     question,
     status: "thinking",
@@ -42,7 +42,7 @@ function emptyMessage(question: string): MuseMessage {
   }
 }
 
-function apply(m: MuseMessage, e: AnswerEvent): MuseMessage {
+function apply(m: LunoMessage, e: AnswerEvent): LunoMessage {
   switch (e.type) {
     case "meta":
       return {
@@ -175,7 +175,7 @@ async function stream(conversationId: string, messageId: string, options: AskOpt
     if (!response.ok || !response.body) {
       const detail = await response.json().catch(() => null)
       throw new Error(
-        (detail as { detail?: string } | null)?.detail ?? "Muse couldn’t answer just now.",
+        (detail as { detail?: string } | null)?.detail ?? "Luno couldn’t answer just now.",
       )
     }
     const reader = response.body.getReader()

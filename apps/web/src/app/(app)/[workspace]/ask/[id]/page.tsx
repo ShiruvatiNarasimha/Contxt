@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 
 import { AskView } from "@/components/app/ask/ask-view"
 
-export const metadata: Metadata = { title: "Ask Muse" }
+export const metadata: Metadata = { title: "Ask Luno" }
 
 export default async function ConversationPage({ params }: PageProps<"/[workspace]/ask/[id]">) {
   const { id } = await params

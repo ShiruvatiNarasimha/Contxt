@@ -51,7 +51,7 @@ function sleep(ms: number, signal: AbortSignal) {
 
 export async function POST(request: Request) {
   const { session, workspace, connections } = await readSession()
-  if (!session || !workspace) return problem(401, "Sign in to ask Muse.")
+  if (!session || !workspace) return problem(401, "Sign in to ask Luno.")
 
   const parsed = Ask.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return problem(400, "That request doesn’t look right.")

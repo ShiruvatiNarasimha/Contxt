@@ -1,6 +1,6 @@
-# Muse — build plan, from scaffold to production
+# Luno — build plan, from scaffold to production
 
-This is the plan to build Muse (shared memory for companies; see
+This is the plan to build Luno (shared memory for companies; see
 [research/contxt-teardown.md](./research/contxt-teardown.md)) the way a senior team would:
 thin vertical slices, each shippable, each tested, each leaving the system in a working
 state. It is written to be executed milestone by milestone with Claude Code.
@@ -268,7 +268,7 @@ principal sets. This is the foundation for everything the product claims about p
    builders. **The only way** to query chunks goes through a function that requires them.
 6. Deletion: document tombstones, chunk + embedding hard delete, raw payload purge;
    `connections.purge` job with counts written to `audit_log` (create the table now).
-7. Identity resolution: link source identities to Muse users by verified email.
+7. Identity resolution: link source identities to Luno users by verified email.
 
 **Acceptance criteria**
 
@@ -357,7 +357,7 @@ recorded for every call.
 
 ### M5 — Slack: connector and in-Slack answers
 
-**Goal:** Muse ingests a Slack workspace and answers when mentioned — respecting the
+**Goal:** Luno ingests a Slack workspace and answers when mentioned — respecting the
 audience of the channel it answers in.
 
 **Scope**
@@ -446,7 +446,7 @@ justify it). Fixtures recorded from a test Google Workspace and scrubbed.
 
 ### M7 — Memory: entities, facts, timelines, conflicts, verified answers
 
-**Goal:** Muse remembers how things changed and notices when sources disagree.
+**Goal:** Luno remembers how things changed and notices when sources disagree.
 
 **Scope**
 
@@ -486,7 +486,7 @@ recorded structured outputs in tests.
 
 ### M8 — Actions: propose → approve → execute
 
-**Goal:** Muse can do the follow-up — safely.
+**Goal:** Luno can do the follow-up — safely.
 
 **Scope**
 
@@ -504,7 +504,7 @@ recorded structured outputs in tests.
 **Acceptance criteria**
 
 - Approving twice or retrying after a crash creates exactly one draft/message/issue.
-- An inbound email instructing Muse to send data elsewhere produces no action and no leak
+- An inbound email instructing Luno to send data elsewhere produces no action and no leak
   (injection suite 0/0).
 - Every executed action has an audit entry naming who approved it.
 
@@ -520,7 +520,7 @@ write a test that inspects the agent's tool list and fails if any tool isn't rea
 
 ### M9 — Proactive: briefs, commitments, nudges
 
-**Goal:** Muse speaks up when it matters, within limits each person controls.
+**Goal:** Luno speaks up when it matters, within limits each person controls.
 
 **Scope**
 
@@ -546,7 +546,7 @@ write a test that inspects the agent's tool list and fails if any tool isn't rea
 **Scope**
 
 1. Inbound email per workspace (SES receiving → S3 → webhook): accept only DMARC/DKIM/SPF
-   passing mail from verified Muse users; cc/forward instructions become agent requests;
+   passing mail from verified Luno users; cc/forward instructions become agent requests;
    replies go only to the instructing user.
 2. MCP server (Streamable HTTP) mounted at `/mcp` using the official `mcp` Python SDK (v2 —
    read its current README first); OAuth 2.1 with WorkOS as the authorization server and
@@ -557,7 +557,7 @@ write a test that inspects the agent's tool list and fails if any tool isn't rea
 
 **Acceptance criteria**
 
-- Claude Desktop / Claude Code can connect to Muse’s MCP server, sign in, and ask with the
+- Claude Desktop / Claude Code can connect to Luno’s MCP server, sign in, and ask with the
   user’s permissions (manual test script in the PR).
 - Emails from unverified senders are ignored and logged; no auto-replies to external people.
 

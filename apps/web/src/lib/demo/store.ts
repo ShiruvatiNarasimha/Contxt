@@ -27,9 +27,9 @@ import { DEMO_NOW, minuteNumber } from "./time"
 
 export type UserMessage = { id: string; role: "user"; text: string; at: string }
 
-export type MuseMessage = {
+export type LunoMessage = {
   id: string
-  role: "muse"
+  role: "luno"
   at: string
   question: string
   status: "thinking" | "streaming" | "done" | "stopped" | "error"
@@ -57,7 +57,7 @@ export type MuseMessage = {
   feedback?: "up" | "down"
 }
 
-export type ChatMessage = UserMessage | MuseMessage
+export type ChatMessage = UserMessage | LunoMessage
 
 export type Conversation = {
   id: string
@@ -115,7 +115,7 @@ export type StoreState = {
   theme: "light" | "dark"
 }
 
-const KEY = "muse:demo:v2"
+const KEY = "luno:demo:v2"
 
 const initial: StoreState = {
   v: 2,
@@ -249,11 +249,11 @@ export function updateConversation(id: string, update: (c: Conversation) => Conv
 export function updateMessage(
   conversationId: string,
   messageId: string,
-  update: (m: MuseMessage) => MuseMessage,
+  update: (m: LunoMessage) => LunoMessage,
 ) {
   updateConversation(conversationId, (c) => ({
     ...c,
-    messages: c.messages.map((m) => (m.id === messageId && m.role === "muse" ? update(m) : m)),
+    messages: c.messages.map((m) => (m.id === messageId && m.role === "luno" ? update(m) : m)),
   }))
 }
 

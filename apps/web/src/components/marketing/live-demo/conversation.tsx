@@ -12,7 +12,7 @@ import type { ReactNode, Ref, UIEventHandler } from "react"
 import { cn } from "@/lib/utils"
 
 import { Cite } from "../cite"
-import { Mention, MessageMeta, MuseAvatar, PersonAvatar } from "../primitives"
+import { Mention, MessageMeta, LunoAvatar, PersonAvatar } from "../primitives"
 import type { Action, Block, DemoSource, Scenario, Step } from "./scenarios"
 import { runText, type Frame, type Status } from "./timeline"
 import { ToolIcon } from "./tool-icon"
@@ -38,8 +38,8 @@ export function ChannelHeader({
       <div className="flex min-w-0 items-center gap-2.5">
         {channel.dm ? (
           <>
-            <MuseAvatar size="sm" />
-            <span className="text-[15px] font-semibold">Muse</span>
+            <LunoAvatar size="sm" />
+            <span className="text-[15px] font-semibold">Luno</span>
           </>
         ) : (
           <span className="truncate text-[15px] font-semibold">
@@ -126,7 +126,7 @@ export function Messages({
                 <p className="mt-0.5 text-sm leading-relaxed">
                   {scenario.question.mention ? (
                     <>
-                      <Mention>@Muse</Mention>{" "}
+                      <Mention>@Luno</Mention>{" "}
                     </>
                   ) : null}
                   {scenario.question.text}
@@ -137,9 +137,9 @@ export function Messages({
 
           {frame.thinking ? (
             <m.li key="answer" {...enter} className="flex gap-3">
-              <MuseAvatar />
+              <LunoAvatar />
               <div className="min-w-0 flex-1">
-                <MessageMeta name="Muse" time={scenario.time} app />
+                <MessageMeta name="Luno" time={scenario.time} app />
 
                 <StepList
                   steps={scenario.steps}
@@ -517,7 +517,7 @@ export function Composer({
   text: string
   typing: boolean
 }) {
-  const placeholder = scenario.channel.dm ? "Message Muse" : `Message #${scenario.channel.name}`
+  const placeholder = scenario.channel.dm ? "Message Luno" : `Message #${scenario.channel.name}`
   return (
     <div
       aria-hidden
@@ -526,7 +526,7 @@ export function Composer({
       <span className="min-w-0 flex-1 truncate">
         {text ? (
           <>
-            {scenario.question.mention ? <span className="text-signal">@Muse </span> : null}
+            {scenario.question.mention ? <span className="text-signal">@Luno </span> : null}
             {text}
           </>
         ) : (

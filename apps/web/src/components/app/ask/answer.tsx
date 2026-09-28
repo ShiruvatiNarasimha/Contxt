@@ -39,7 +39,7 @@ import {
   setState,
   updateMessage,
   useStore,
-  type MuseMessage,
+  type LunoMessage,
 } from "@/lib/demo/store"
 import { addDays, fmtDay, fmtTime } from "@/lib/demo/time"
 import { cn } from "@/lib/utils"
@@ -47,7 +47,7 @@ import { cn } from "@/lib/utils"
 import { connectorById } from "@/lib/demo/providers"
 
 import { AppIcon, ConnectorLogo, TeamsMark } from "../common/logos"
-import { MuseMark } from "../common/person"
+import { LunoMark } from "../common/person"
 import { useAppSession } from "../shell/session-context"
 import { Citation, SourcePreview } from "./citation"
 
@@ -74,7 +74,7 @@ export function AudienceBadge({ label, audience }: { label: string; audience: Au
   )
 }
 
-export function MuseAnswer({
+export function LunoAnswer({
   message,
   conversationId,
   audience,
@@ -84,7 +84,7 @@ export function MuseAnswer({
   onReask,
   last,
 }: {
-  message: MuseMessage
+  message: LunoMessage
   conversationId: string
   audience: AudienceId
   selected: boolean
@@ -109,10 +109,10 @@ export function MuseAnswer({
           "before:absolute before:top-0 before:-left-4 before:h-full before:w-0.5 before:rounded-full before:bg-signal/70 sm:before:-left-5",
       )}
     >
-      <MuseMark size="md" className="mt-0.5" />
+      <LunoMark size="md" className="mt-0.5" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-[13px] font-semibold">Muse</span>
+          <span className="text-[13px] font-semibold">Luno</span>
           {message.meta ? (
             <AudienceBadge label={message.meta.audienceLabel} audience={audience} />
           ) : null}
@@ -325,7 +325,7 @@ function NextSteps({
   base,
   onPrivate,
 }: {
-  message: MuseMessage
+  message: LunoMessage
   audience: AudienceId
   base: string
   onPrivate: () => void
@@ -495,7 +495,7 @@ function SourceChip({ source }: { source: SourceCard }) {
   )
 }
 
-function ActionCard({ message, preview }: { message: MuseMessage; preview: boolean }) {
+function ActionCard({ message, preview }: { message: LunoMessage; preview: boolean }) {
   const action = message.action!
   const live = useLiveActions().find((a) => a.id === action.id)
   const status = live?.status ?? "proposed"
@@ -634,7 +634,7 @@ function Footer({
   onInspect,
   onReask,
 }: {
-  message: MuseMessage
+  message: LunoMessage
   conversationId: string
   audience: AudienceId
   onInspect: () => void
@@ -791,7 +791,7 @@ function Footer({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64">
             <DropdownMenuLabel className="text-xs font-normal text-ink-3">
-              Muse checks every source is open to everyone there first.
+              Luno checks every source is open to everyone there first.
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             {SHARE_TARGETS.filter((t) => t !== audience).map((t) => {

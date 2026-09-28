@@ -1,6 +1,6 @@
 "use client"
 
-// “Inside Muse”: what ran on the server for one answer — the six stages with their
+// “Inside Luno”: what ran on the server for one answer — the six stages with their
 // timings and numbers, every source with who can open it, and the audience check.
 // It never shows the asker anything their access doesn’t already allow.
 import { CheckIcon, LockIcon, MinusIcon, XIcon } from "lucide-react"
@@ -8,7 +8,7 @@ import { AnimatePresence, m } from "motion/react"
 import { useState } from "react"
 
 import { STAGE_TITLES, type InspectorLine, type ReaderView } from "@/lib/demo/engine/types"
-import type { MuseMessage } from "@/lib/demo/store"
+import type { LunoMessage } from "@/lib/demo/store"
 import { fmtDate } from "@/lib/demo/time"
 import { cn } from "@/lib/utils"
 
@@ -25,7 +25,7 @@ export function Inspector({
   message,
   onClose,
 }: {
-  message: MuseMessage | null
+  message: LunoMessage | null
   onClose?: () => void
 }) {
   const [tab, setTab] = useState<Tab>("reasoning")
@@ -36,7 +36,7 @@ export function Inspector({
         <Header onClose={onClose} status={null} />
         <div className="flex flex-1 items-center justify-center p-8 text-center">
           <p className="max-w-[26ch] text-[13px] leading-relaxed text-ink-3">
-            Ask something. Every stage Muse runs for the answer shows up here as it happens.
+            Ask something. Every stage Luno runs for the answer shows up here as it happens.
           </p>
         </div>
       </div>
@@ -61,7 +61,7 @@ export function Inspector({
       />
       <div
         role="tablist"
-        aria-label="Inside Muse"
+        aria-label="Inside Luno"
         className="flex shrink-0 gap-4 border-b border-rule px-4"
       >
         {(["reasoning", "sources", "access"] as const).map((t) => (
@@ -206,7 +206,7 @@ export function Inspector({
 function Header({ status, onClose }: { status: string | null; onClose?: () => void }) {
   return (
     <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-rule px-4">
-      <span className="text-[13px] font-semibold">Inside Muse</span>
+      <span className="text-[13px] font-semibold">Inside Luno</span>
       <span className="flex items-center gap-2">
         {status === "live" ? (
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-signal">
@@ -220,7 +220,7 @@ function Header({ status, onClose }: { status: string | null; onClose?: () => vo
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Inside Muse"
+            aria-label="Close Inside Luno"
             className="inline-flex size-7 items-center justify-center rounded-md text-ink-3 hover:bg-paper-sunken hover:text-ink"
           >
             <XIcon className="size-3.5" />
@@ -328,7 +328,7 @@ function Line({ line, settled }: { line: InspectorLine; settled: boolean }) {
   }
 }
 
-function AccessTab({ message }: { message: MuseMessage }) {
+function AccessTab({ message }: { message: LunoMessage }) {
   const access = message.access
   const readers: ReaderView[] = message.meta?.readers ?? []
   if (!access) {
@@ -365,7 +365,7 @@ function AccessTab({ message }: { message: MuseMessage }) {
       <div>
         <p className="text-[13px] font-medium">Sources used, checked against every reader</p>
         {access.checks.length === 0 ? (
-          <p className="mt-2 text-xs text-ink-3">None. Muse abstained.</p>
+          <p className="mt-2 text-xs text-ink-3">None. Luno abstained.</p>
         ) : (
           <ul className="mt-2 divide-y divide-rule rounded-md border border-rule bg-paper-raised">
             {access.checks.map((c) => (

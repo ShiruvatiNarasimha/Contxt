@@ -23,7 +23,7 @@ export type NavItem = {
 
 export const primaryNav: NavItem[] = [
   { href: "", label: "Home", icon: HouseIcon },
-  { href: "/ask", label: "Ask Muse", icon: MessageSquareTextIcon },
+  { href: "/ask", label: "Ask Luno", icon: MessageSquareTextIcon },
   { href: "/search", label: "Search", icon: SearchIcon },
   { href: "/briefs", label: "Briefs", icon: SunriseIcon },
   { href: "/actions", label: "Actions", icon: CircleCheckBigIcon, badge: "actions" },
@@ -44,7 +44,7 @@ export const workspaceNav: NavItem[] = [
 
 export const SECTION_TITLES: Record<string, string> = {
   "": "Home",
-  ask: "Ask Muse",
+  ask: "Ask Luno",
   search: "Search",
   briefs: "Briefs",
   actions: "Actions",

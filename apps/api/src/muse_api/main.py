@@ -27,7 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(settings)
 
     app = FastAPI(
-        title="Muse API",
+        title="Luno API",
         version="0.1.0",
         lifespan=lifespan,
         # The schema drives the generated TypeScript client; the UI is dev-only.

@@ -78,12 +78,12 @@ export function PrivacySettings() {
     <div>
       <SettingsHeader
         title="Privacy & data"
-        description="What Muse never reads, how long it keeps things, and how to make it forget. Exclusions apply before anything is fetched and again at search time."
+        description="What Luno never reads, how long it keeps things, and how to make it forget. Exclusions apply before anything is fetched and again at search time."
       />
 
       <Row
         label="Exclusions"
-        detail="Channels, folders, labels, people or whole domains Muse must never read."
+        detail="Channels, folders, labels, people or whole domains Luno must never read."
       >
         <ul className="divide-y divide-rule rounded-md border border-rule bg-paper-raised">
           {list.map((x) => (
@@ -110,7 +110,7 @@ export function PrivacySettings() {
                     category: "access",
                   })
                   toast(`${x.label} is no longer excluded`, {
-                    description: "Muse starts reading it on the next sync.",
+                    description: "Luno starts reading it on the next sync.",
                   })
                 }}
                 className="text-ink-3 hover:text-ink"
@@ -135,7 +135,7 @@ export function PrivacySettings() {
             addAudit({
               actor: "tom",
               verb: "excluded",
-              object: `${label.trim()} from Muse`,
+              object: `${label.trim()} from Luno`,
               category: "access",
               detail: "Purged anything already read",
             })
@@ -219,7 +219,7 @@ export function PrivacySettings() {
               ],
               [
                 "conversations",
-                "Conversations with Muse",
+                "Conversations with Luno",
                 [
                   ["365", "1 year"],
                   ["90", "90 days"],
@@ -256,7 +256,7 @@ export function PrivacySettings() {
 
       <Row
         label="Forget a person"
-        detail="For deletion requests. Removes what Muse learned from and about them, and writes a certificate with counts."
+        detail="For deletion requests. Removes what Luno learned from and about them, and writes a certificate with counts."
         className="border-b-0"
       >
         <div className="flex gap-2">
@@ -291,7 +291,7 @@ export function PrivacySettings() {
           <AlertDialogHeader>
             <AlertDialogTitle>Forget {forget ? people[forget].name : ""}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Muse removes their mailbox, their messages’ derived facts and their expertise profile,
+              Luno removes their mailbox, their messages’ derived facts and their expertise profile,
               and stops reading anything they write. The documents stay in your tools.
             </AlertDialogDescription>
           </AlertDialogHeader>

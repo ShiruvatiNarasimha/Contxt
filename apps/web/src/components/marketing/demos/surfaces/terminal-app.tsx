@@ -23,7 +23,7 @@ const options: { value: Exclude<Choice, null>; label: string }[] = [
 ]
 
 /**
- * Leo asks his coding assistant about the edge proxy. The assistant reaches Muse
+ * Leo asks his coding assistant about the edge proxy. The assistant reaches Luno
  * over MCP, asks before using it, and every tool call runs with Leo’s permissions.
  */
 export function TerminalApp() {
@@ -88,7 +88,7 @@ export function TerminalApp() {
                 <span className="text-ink-2">{terminal.cwd}</span>
               </p>
               <p className="text-ink-3">
-                MCP: <span className="text-ok">●</span> muse, signed in as {terminal.who.name}
+                MCP: <span className="text-ok">●</span> luno, signed in as {terminal.who.name}
               </p>
             </div>
 
@@ -109,12 +109,12 @@ export function TerminalApp() {
                   className="mt-3 rounded-md border border-rule-strong px-3 py-2.5"
                 >
                   <p className="text-ink">
-                    Allow <span className="text-signal">muse</span> to search Halcyon’s memory?
+                    Allow <span className="text-signal">luno</span> to search Halcyon’s memory?
                   </p>
                   <p className="text-ink-3">
                     Tool calls run as {terminal.who.name}, with Leo’s permissions and nobody else’s.
                   </p>
-                  <div role="group" aria-label="Allow the Muse tools" className="mt-2 grid">
+                  <div role="group" aria-label="Allow the Luno tools" className="mt-2 grid">
                     {options.map((option, i) => (
                       <button
                         key={option.value}
@@ -203,7 +203,7 @@ export function TerminalApp() {
               ) : null}
             </p>
             <p className="mt-1.5 flex justify-between gap-3 text-[11px] text-ink-3">
-              <span className="truncate">⏵⏵ muse (MCP) · as {terminal.who.name}</span>
+              <span className="truncate">⏵⏵ luno (MCP) · as {terminal.who.name}</span>
               <span className="hidden shrink-0 sm:inline">? for shortcuts</span>
             </p>
           </div>

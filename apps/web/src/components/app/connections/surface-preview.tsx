@@ -1,4 +1,4 @@
-// What Muse looks like inside Slack and Teams: a static preview on the connection page,
+// What Luno looks like inside Slack and Teams: a static preview on the connection page,
 // using the same answers the engine gives in those audiences.
 import { HashIcon, LockIcon, UsersIcon } from "lucide-react"
 
@@ -6,7 +6,7 @@ import { directory } from "@/lib/demo/people"
 
 import { AppIcon, TeamsMark } from "../common/logos"
 import { Panel, PanelHeader } from "../common/page"
-import { Avatar, MuseMark } from "../common/person"
+import { Avatar, LunoMark } from "../common/person"
 
 function Cite({ n }: { n: number }) {
   return <sup className="ml-px font-mono text-[10px] text-signal">{n}</sup>
@@ -15,7 +15,7 @@ function Cite({ n }: { n: number }) {
 export function TeamsPreview() {
   return (
     <Panel>
-      <PanelHeader title="Muse in Teams" meta="how it answers in a shared channel" />
+      <PanelHeader title="Luno in Teams" meta="how it answers in a shared channel" />
       <div className="p-4">
         <div className="overflow-hidden rounded-lg border border-rule">
           <div className="flex items-center justify-between gap-3 border-b border-rule bg-paper px-3.5 py-2">
@@ -41,16 +41,16 @@ export function TeamsPreview() {
                   <span className="font-mono text-[11px] text-ink-3">09:21</span>
                 </p>
                 <p className="mt-0.5 text-ink-2">
-                  <span className="rounded bg-signal-soft px-1 text-signal">@Muse</span> what’s our
+                  <span className="rounded bg-signal-soft px-1 text-signal">@Luno</span> what’s our
                   rollout window, and what’s still open before it?
                 </p>
               </div>
             </div>
             <div className="flex gap-3">
-              <MuseMark size="md" />
+              <LunoMark size="md" />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2">
-                  <span className="font-semibold">Muse</span>
+                  <span className="font-semibold">Luno</span>
                   <span className="rounded border border-rule px-1 font-mono text-[9px] tracking-[0.06em] text-ink-3 uppercase">
                     App
                   </span>
@@ -103,7 +103,7 @@ export function TeamsPreview() {
 export function SlackPreview() {
   return (
     <Panel>
-      <PanelHeader title="Muse in Slack" meta="answers in the thread, with sources" />
+      <PanelHeader title="Luno in Slack" meta="answers in the thread, with sources" />
       <div className="p-4">
         <div className="overflow-hidden rounded-lg border border-rule">
           <div className="flex items-center justify-between gap-3 border-b border-rule bg-paper px-3.5 py-2 text-[13px]">
@@ -124,16 +124,16 @@ export function SlackPreview() {
                   <span className="font-mono text-[11px] text-ink-3">09:30</span>
                 </p>
                 <p className="mt-0.5 text-ink-2">
-                  <span className="rounded bg-signal-soft px-1 text-signal">@Muse</span> what did we
+                  <span className="rounded bg-signal-soft px-1 text-signal">@Luno</span> what did we
                   promise Acme on SSO pricing?
                 </p>
               </div>
             </div>
             <div className="flex gap-3">
-              <MuseMark size="md" />
+              <LunoMark size="md" />
               <div className="min-w-0">
                 <p className="flex items-center gap-2">
-                  <span className="font-semibold">Muse</span>
+                  <span className="font-semibold">Luno</span>
                   <span className="rounded border border-rule px-1 font-mono text-[9px] tracking-[0.06em] text-ink-3 uppercase">
                     App
                   </span>

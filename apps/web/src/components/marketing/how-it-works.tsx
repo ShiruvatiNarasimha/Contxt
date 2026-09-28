@@ -24,7 +24,7 @@ const chapters: Chapter[] = [
     title: "It remembers how things changed, and why.",
     body: (
       <>
-        Muse reads every message, ticket, doc and meeting once, as it happens. It links each one to
+        Luno reads every message, ticket, doc and meeting once, as it happens. It links each one to
         the people, projects and customers it mentions, pulls out the facts with their dates, and
         notices when a new fact replaces an old one. Every fact keeps its source, and the
         permissions it came with.
@@ -41,7 +41,7 @@ const chapters: Chapter[] = [
     title: "One answer, even when the docs disagree.",
     body: (
       <>
-        Search would show you both and let you guess. Muse compares them: which is newer, which one
+        Search would show you both and let you guess. Luno compares them: which is newer, which one
         is the authority, who owns each. It answers from the current one and asks the owner of the
         stale one to fix it. Once someone verifies the answer, it’s the answer until it’s due for a
         re-check.
@@ -63,7 +63,7 @@ const chapters: Chapter[] = [
     title: "It does the follow-up, and asks before it sends.",
     body: (
       <>
-        Muse drafts the email, updates the deal, files the ticket. But the model can only propose. A
+        Luno drafts the email, updates the deal, files the ticket. But the model can only propose. A
         separate executor does the work, exactly once, after a person or a rule you set says yes.
         Instructions hidden inside an email are read as text and never followed.
       </>
@@ -71,7 +71,7 @@ const chapters: Chapter[] = [
     figure: "3",
     caption: (
       <>
-        What Muse proposed after Marcus’s 10:00 call with Acme, plus one request it refused. Approve
+        What Luno proposed after Marcus’s 10:00 call with Acme, plus one request it refused. Approve
         the email, switch the HubSpot rule to automatic, and open the third.
       </>
     ),
@@ -99,7 +99,7 @@ export function HowItWorks() {
               Three things search can’t do.
             </h2>
             <p className="mt-6 max-w-[40rem] text-[1.1875rem] leading-[1.55] text-ink-2">
-              Search hands you documents and leaves the reading to you. Muse reads them as they’re
+              Search hands you documents and leaves the reading to you. Luno reads them as they’re
               written, keeps track of what changed, notices when they disagree, and does the
               follow-up when you say yes. Each figure below walks through one of those, step by
               step.

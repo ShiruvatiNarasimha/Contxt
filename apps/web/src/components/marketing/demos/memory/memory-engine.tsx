@@ -203,7 +203,7 @@ function Reading({ moment, frame }: { moment: Moment; frame: MemoryFrame }) {
               <p className="mt-3 flex items-start gap-1.5 border-t border-rule pt-2.5 text-xs leading-relaxed text-ink-3">
                 <LockIcon aria-hidden className="mt-0.5 size-3 shrink-0" strokeWidth={2} />
                 <span>
-                  <span className="text-ink-2">{moment.audience}.</span> What Muse learns here stays
+                  <span className="text-ink-2">{moment.audience}.</span> What Luno learns here stays
                   visible only to them.
                 </span>
               </p>
@@ -287,7 +287,7 @@ function Reading({ moment, frame }: { moment: Moment; frame: MemoryFrame }) {
 function StageStrip({ stages }: { stages: Status[] }) {
   return (
     <ol
-      aria-label="What Muse is doing"
+      aria-label="What Luno is doing"
       className="scrollbar-hidden flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b border-rule [mask-image:linear-gradient(to_right,black_85%,transparent)] px-4 sm:px-5 md:[mask-image:none]"
     >
       {STAGES.map((stage, i) => {
@@ -364,7 +364,7 @@ function NoteIcon({ kind }: { kind: Note["kind"] }) {
 function AtlasCard({ atlas, fresh }: { atlas: Atlas; fresh: number }) {
   return (
     <aside
-      aria-label="What Muse knows about Atlas"
+      aria-label="What Luno knows about Atlas"
       className="flex min-w-0 flex-col bg-paper-raised md:border-l md:border-rule lg:min-h-0"
     >
       <div className="border-b border-rule px-4 pt-4 pb-3.5">
@@ -432,7 +432,7 @@ function AtlasCard({ atlas, fresh }: { atlas: Atlas; fresh: number }) {
         <PaneLabel>Timeline</PaneLabel>
         {atlas.timeline.length === 0 ? (
           <p className="mt-3 text-xs text-ink-3">
-            Nothing yet. Muse hasn’t read anything about Atlas.
+            Nothing yet. Luno hasn’t read anything about Atlas.
           </p>
         ) : (
           <ol className="relative mt-3 ml-1 space-y-2.5 border-l border-rule pl-4">

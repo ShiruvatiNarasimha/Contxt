@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils"
 
 import { BrandIcon } from "../../brand-icons"
 import { people, type Person } from "../../demo-data"
-import { MuseAvatar, PersonAvatar } from "../../primitives"
+import { LunoAvatar, PersonAvatar } from "../../primitives"
 import { Playback } from "../chrome"
 import { usePlayhead } from "../use-playhead"
 import { MAIL_END, mail, mailAt } from "./surfaces-script"
@@ -44,7 +44,7 @@ const enter = {
 const jordan: Person = { name: "Jordan Lee", initials: "JL", role: "Acme", tone: "rose" }
 
 /**
- * The Acme thread in a mail client. Marcus cc’s Muse with an instruction; Muse
+ * The Acme thread in a mail client. Marcus cc’s Luno with an instruction; Luno
  * logs it, sets the reminder and replies to Marcus alone. The reminder can be undone.
  */
 export function MailApp() {
@@ -117,7 +117,7 @@ export function MailApp() {
                         <Header
                           avatar={<PersonAvatar person={people.marcus} />}
                           name={people.marcus.name}
-                          to="to Jordan, cc Muse"
+                          to="to Jordan, cc Luno"
                           time="10:36 (0 minutes ago)"
                         />
                         <p className="mt-3 text-sm leading-relaxed sm:pl-11">{mail.message}</p>
@@ -136,16 +136,16 @@ export function MailApp() {
                       >
                         <span className="live-dot size-1.5 rounded-full bg-signal text-signal" />
                         <span className="shimmer-text">
-                          Muse is reading the thread and the Acme deal
+                          Luno is reading the thread and the Acme deal
                         </span>
                       </m.p>
                     ) : null}
 
                     {f.replied ? (
-                      <m.article key="muse" {...enter} className="py-4">
+                      <m.article key="luno" {...enter} className="py-4">
                         <Header
-                          avatar={<MuseAvatar />}
-                          name="Muse"
+                          avatar={<LunoAvatar />}
+                          name="Luno"
                           badge={
                             <span className="inline-flex items-center gap-1 rounded-full border border-rule-strong px-2 py-px font-mono text-[10px] tracking-[0.06em] text-ink-3 uppercase">
                               <LockIcon aria-hidden className="size-2.5" strokeWidth={2.5} />

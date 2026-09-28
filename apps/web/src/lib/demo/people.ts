@@ -56,7 +56,7 @@ export type Member = Person & {
   access: WorkspaceRole
   lastActive: string
   joined: string
-  /** What Muse has learned they know about, from what they write and ship. */
+  /** What Luno has learned they know about, from what they write and ship. */
   expertise?: string[]
 }
 
@@ -225,7 +225,7 @@ export const internalIds = (Object.keys(directory) as PersonId[]).filter(
 
 export const MEMBER_COUNT = 124
 
-/** The people the prototype lets an admin preview Muse as. */
+/** The people the prototype lets an admin preview Luno as. */
 export const previewPersonas: PersonId[] = ["marcus", "priya", "sam"]
 
 export type SessionUser = { name: string; email: string }

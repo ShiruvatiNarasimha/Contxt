@@ -1,4 +1,4 @@
-# @muse/web
+# @luno/web
 
 Next.js 16 (App Router, Turbopack, React Compiler) + Tailwind CSS v4 + shadcn/ui (new-york, Radix).
 

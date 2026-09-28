@@ -90,16 +90,16 @@ export type Connector = {
   vendor: string
   category: Category
   blurb: string
-  /** What Muse reads, in plain words. */
+  /** What Luno reads, in plain words. */
   reads: string[]
-  /** How the source’s permissions become Muse’s (architecture.md §8.1). */
+  /** How the source’s permissions become Luno’s (architecture.md §8.1). */
   permissions: string
   consent: "slack" | "google" | "microsoft" | "generic"
   scopes: Scope[]
   apps?: AppId[]
-  /** Muse can also answer and deliver briefs inside this tool. */
+  /** Luno can also answer and deliver briefs inside this tool. */
   surface?: boolean
-  /** Muse can propose actions here. */
+  /** Luno can propose actions here. */
   actions?: string[]
   documents: number
   unit: string
@@ -121,19 +121,19 @@ export const connectors: Connector[] = [
     name: "Slack",
     vendor: "Slack Technologies",
     category: "Communication",
-    blurb: "Channels and threads. Muse answers when you mention it.",
-    reads: ["Public channels", "Private channels Muse is added to", "Threads, edits and deletions"],
+    blurb: "Channels and threads. Luno answers when you mention it.",
+    reads: ["Public channels", "Private channels Luno is added to", "Threads, edits and deletions"],
     permissions:
       "Each channel becomes a group with its exact membership. Public channels are open to everyone in the workspace. Direct messages between people are never read.",
     consent: "slack",
     scopes: [
       {
         label: "View messages and other content",
-        detail: "in public channels and channels Muse is added to",
+        detail: "in public channels and channels Luno is added to",
       },
       { label: "View basic information about channels", detail: "names, topics, members" },
       { label: "View people in the workspace", detail: "names and email addresses" },
-      { label: "Send messages as @Muse", detail: "only in threads where it’s mentioned" },
+      { label: "Send messages as @Luno", detail: "only in threads where it’s mentioned" },
     ],
     surface: true,
     actions: ["Post a message", "Reply in a thread"],
@@ -327,14 +327,14 @@ export const connectors: Connector[] = [
     vendor: "Microsoft",
     category: "Communication",
     blurb:
-      "Channels, shared channels with customers, and meeting transcripts. Muse answers in Teams too.",
+      "Channels, shared channels with customers, and meeting transcripts. Luno answers in Teams too.",
     reads: [
       "Team channels and replies",
       "Shared channels with other companies",
       "Channel meeting transcripts",
     ],
     permissions:
-      "Each channel keeps its exact membership, including people from other companies in shared channels. In a shared channel Muse only answers from what everyone there — the customer included — can already see.",
+      "Each channel keeps its exact membership, including people from other companies in shared channels. In a shared channel Luno only answers from what everyone there — the customer included — can already see.",
     consent: "microsoft",
     scopes: [
       {
@@ -344,7 +344,7 @@ export const connectors: Connector[] = [
       { label: "Read all channel messages", detail: "ChannelMessage.Read.All" },
       { label: "Read online meeting transcripts", detail: "OnlineMeetingTranscript.Read.All" },
       { label: "Read all users’ basic profiles", detail: "User.ReadBasic.All" },
-      { label: "Send messages as the Muse app", detail: "Teams bot, only when @mentioned" },
+      { label: "Send messages as the Luno app", detail: "Teams bot, only when @mentioned" },
     ],
     surface: true,
     actions: ["Post in a channel", "Reply to a thread"],
@@ -523,7 +523,7 @@ export const connectors: Connector[] = [
     permissions: "Page permissions, inherited from the parent unless a page overrides them.",
     consent: "generic",
     scopes: [
-      { label: "Read content in the pages you share with Muse" },
+      { label: "Read content in the pages you share with Luno" },
       { label: "Read user information, including email addresses" },
     ],
     actions: ["Comment on a page"],

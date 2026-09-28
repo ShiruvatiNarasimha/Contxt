@@ -1,4 +1,4 @@
-// The conflict figure: two documents disagree about the free trial. Muse works out which is
+// The conflict figure: two documents disagree about the free trial. Luno works out which is
 // current, answers from it, asks the owner of the stale one to fix it, and — once
 // someone verifies the answer — answers the next person without searching at all.
 //

@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 import { AskView } from "@/components/app/ask/ask-view"
 import { previewPersonas, type PersonId } from "@/lib/demo/people"
 
-export const metadata: Metadata = { title: "Ask Muse" }
+export const metadata: Metadata = { title: "Ask Luno" }
 
 export default async function AskPage({ searchParams }: PageProps<"/[workspace]/ask">) {
   const { q, as } = await searchParams

@@ -1,5 +1,5 @@
 // The proactive engine for the signed-in person (docs/architecture.md §14): everything
-// Muse could have said this morning, and the rules that decide what reaches them —
+// Luno could have said this morning, and the rules that decide what reaches them —
 // a score, a bar, a daily limit, quiet hours, and sending things to whoever owns them.
 // selectBrief() is pure; the Briefs page re-runs it as settings change.
 import type { PersonId } from "./people"
@@ -85,8 +85,8 @@ export const candidates: Candidate[] = [
     kind: "Alert",
     app: "gmail",
     score: 0.7,
-    label: "Muse ignored instructions hidden in an email",
-    text: "An email to Marcus tried to tell Muse to send something outside the company. Nothing was sent; the message stays in Marcus’s mailbox.",
+    label: "Luno ignored instructions hidden in an email",
+    text: "An email to Marcus tried to tell Luno to send something outside the company. Nothing was sent; the message stays in Marcus’s mailbox.",
     action: "See what was blocked",
     href: "actions",
     sources: [],

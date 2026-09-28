@@ -5,7 +5,7 @@ const next = [
   {
     title: "We talk first",
     detail:
-      "A short call to look at your tools and agree what Muse reads, and what it never touches.",
+      "A short call to look at your tools and agree what Luno reads, and what it never touches.",
   },
   {
     title: "We connect it together",

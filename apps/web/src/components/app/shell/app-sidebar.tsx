@@ -59,7 +59,7 @@ import { resetDemo, signOut } from "@/lib/demo/server-actions"
 import { resetStore, setState, useStore } from "@/lib/demo/store"
 import { cn } from "@/lib/utils"
 
-import { Avatar, MuseMark } from "../common/person"
+import { Avatar, LunoMark } from "../common/person"
 import { knowledgeNav, primaryNav, workspaceNav, type NavItem } from "./nav"
 import { useAppSession } from "./session-context"
 import { ShortcutsDialog } from "./shortcuts"
@@ -119,12 +119,12 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
-              tooltip="Ask Muse"
+              tooltip="Ask Luno"
               className="h-9 border border-rule-strong bg-paper-raised text-[13px] shadow-[0_1px_2px_rgb(21_20_18/0.05)] hover:border-ink-3 hover:bg-paper-raised"
             >
               <Link href={`${base}/ask`} onClick={() => setOpenMobile(false)}>
-                <MuseMark size="xs" className="!size-[18px]" />
-                <span className="flex-1">Ask Muse</span>
+                <LunoMark size="xs" className="!size-[18px]" />
+                <span className="flex-1">Ask Luno</span>
                 <kbd className="font-mono text-[10px] text-ink-3 group-data-[collapsible=icon]:hidden">
                   ⌘J
                 </kbd>
@@ -227,7 +227,7 @@ function WorkspaceSwitcher() {
               <span className="grid flex-1 leading-tight">
                 <span className="text-[13px] font-medium">{workspace.name}</span>
                 <span className="font-mono text-[10px] text-ink-3">
-                  muse.so/{workspace.slug} · {workspace.region.toUpperCase()}
+                  luno.so/{workspace.slug} · {workspace.region.toUpperCase()}
                 </span>
               </span>
               <CheckIcon className="size-4" />

@@ -1,6 +1,6 @@
 # Architecture
 
-How Muse is put together, and why. Read this before building any milestone in
+How Luno is put together, and why. Read this before building any milestone in
 [PLAN.md](./PLAN.md). The LLM layer has its own document: [llm.md](./llm.md).
 
 ## 1. Principles
@@ -108,7 +108,7 @@ sequenceDiagram
   participant R as Retrieval
   participant P as Postgres
   participant C as Claude
-  U->>S: "@Muse why did Atlas slip?"
+  U->>S: "@Luno why did Atlas slip?"
   S->>S: verify signature, dedupe event_id, ack < 3s
   S->>A: ask(question, asker, audience = channel members)
   A->>P: principal set for each audience member (cached)
@@ -216,8 +216,8 @@ memberships (workspace_id, user_id, role enum('owner','admin','member'), status 
 identities (id, workspace_id, provider text, external_id text, user_id null references users,
             email citext, display_name, is_bot bool, raw jsonb,
             unique (workspace_id, provider, external_id))
--- A person in a source system. user_id is null for people who never sign in to Muse
--- (customers, ex-employees). Resolution to a Muse user is by verified email.
+-- A person in a source system. user_id is null for people who never sign in to Luno
+-- (customers, ex-employees). Resolution to a Luno user is by verified email.
 ```
 
 ### 6.2 Connections, secrets, sync state
@@ -245,7 +245,7 @@ principals (id, workspace_id, kind enum('identity','group','channel','domain','w
 principal_members (group_id references principals, member_id references principals,
                    primary key (group_id, member_id))
 user_principals (workspace_id, user_id, principal_id, primary key (workspace_id, user_id, principal_id))
--- Materialized closure: every principal a Muse user "is", including groups transitively.
+-- Materialized closure: every principal a Luno user "is", including groups transitively.
 -- Rebuilt for affected users whenever principal_members changes (job acl.rebuild_closure).
 ```
 
@@ -365,7 +365,7 @@ When a source can’t tell you the ACL precisely, **narrow, never widen.**
 allowed(user)       = user_principals(user)                         -- one indexed lookup, cached 60 s
 visible(chunk, u)   = chunk.acl && allowed(u)
 audience(context)   = the set of people who will see the answer
-                      (web / DM: [asker]; channel: current members; email thread: Muse users on it)
+                      (web / DM: [asker]; channel: current members; email thread: Luno users on it)
 permitted(chunk)    = for every member m of audience: visible(chunk, m)
 ```
 
@@ -538,9 +538,9 @@ Latency budget (p95): understand 150 ms · retrieve 350 ms · rerank 250 ms · f
 | Surface | Identity | Audience | Notes |
 | --- | --- | --- | --- |
 | Web | WorkOS session | asker | Chat with streaming answers, source panel, entity pages, approvals inbox, settings. |
-| Slack | Slack user → identity → Muse user | DM: asker; channel/thread: current members | Events API, signing-secret verification, ack < 3 s, answer in thread, show “reading sources” status, App Home for settings and approvals. |
-| Email | verified sender (SPF/DKIM/DMARC pass) → Muse user | Muse users on the thread | Per-workspace inbound address; cc/forward to instruct; replies go only to the instructing user. |
-| SMS / WhatsApp | verified phone number → Muse user | asker | Twilio; US A2P 10DLC registration; short answers, “sources?” to get links. iMessage only through an approved provider, later. |
+| Slack | Slack user → identity → Luno user | DM: asker; channel/thread: current members | Events API, signing-secret verification, ack < 3 s, answer in thread, show “reading sources” status, App Home for settings and approvals. |
+| Email | verified sender (SPF/DKIM/DMARC pass) → Luno user | Luno users on the thread | Per-workspace inbound address; cc/forward to instruct; replies go only to the instructing user. |
+| SMS / WhatsApp | verified phone number → Luno user | asker | Twilio; US A2P 10DLC registration; short answers, “sources?” to get links. iMessage only through an approved provider, later. |
 | MCP | OAuth 2.1 (WorkOS as authorization server) | the connecting user | Streamable HTTP transport; tools `ask`, `search`, `get_entity`, `get_timeline`; same permission path as everything else. |
 | REST API | workspace API keys (scoped, hashed at rest) | the key’s service identity | For customers’ internal tools; rate-limited per key. |
 

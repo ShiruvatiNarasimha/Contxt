@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import { people, type Person } from "../../demo-data"
 import { Answer, StepList } from "../../live-demo/conversation"
 import { ToolIcon } from "../../live-demo/tool-icon"
-import { Mention, MessageMeta, MuseAvatar, PersonAvatar, Tag } from "../../primitives"
+import { Mention, MessageMeta, LunoAvatar, PersonAvatar, Tag } from "../../primitives"
 import { DemoWindow, PaneLabel, Playback, WindowTitle } from "../chrome"
 import { useFollow } from "../use-follow"
 import { usePlayhead } from "../use-playhead"
@@ -89,11 +89,11 @@ export function ConflictDemo() {
                 </div>
               </section>
               <aside
-                aria-label="How Muse decided"
+                aria-label="How Luno decided"
                 className="flex min-h-0 flex-col border-t border-rule bg-paper lg:border-t-0 lg:border-l"
               >
                 <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-rule px-4">
-                  <span className="text-[13px] font-semibold">How Muse decided</span>
+                  <span className="text-[13px] font-semibold">How Luno decided</span>
                   {f.verified ? (
                     <Tag tone="ok">Verified</Tag>
                   ) : f.agree ? (
@@ -137,15 +137,15 @@ function Conversation({
     <ol className="space-y-5">
       {f.asked ? (
         <Message author={people.jonah} time="10:26">
-          <Mention>@Muse</Mention> {question}
+          <Mention>@Luno</Mention> {question}
         </Message>
       ) : null}
 
       {f.thinking ? (
         <m.li {...enter} className="flex gap-3">
-          <MuseAvatar />
+          <LunoAvatar />
           <div className="min-w-0 flex-1">
-            <MessageMeta name="Muse" time="10:26" app />
+            <MessageMeta name="Luno" time="10:26" app />
             <StepList
               steps={steps}
               status={f.steps}
@@ -251,9 +251,9 @@ function Conversation({
 
       {f.instant ? (
         <m.li {...enter} className="flex gap-3">
-          <MuseAvatar />
+          <LunoAvatar />
           <div className="min-w-0">
-            <MessageMeta name="Muse" time="11:02" app />
+            <MessageMeta name="Luno" time="11:02" app />
             <p className="mt-0.5 text-sm leading-relaxed">
               <strong className="font-semibold">14 days.</strong> Every plan starts with a 14-day
               free trial, no card required.
@@ -389,7 +389,7 @@ function Inside({ f }: { f: ConflictFrame }) {
   if (!f.cards) {
     return (
       <p className="text-xs leading-relaxed text-ink-3">
-        What Muse weighs before it answers. Jonah only sees the answer; this panel is for you.
+        What Luno weighs before it answers. Jonah only sees the answer; this panel is for you.
       </p>
     )
   }

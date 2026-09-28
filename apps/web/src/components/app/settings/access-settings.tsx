@@ -47,7 +47,7 @@ export function AccessSettings({
     <div>
       <SettingsHeader
         title="Access"
-        description="Muse never decides who can see what. It copies each tool’s permissions and checks them inside every search. Pick someone to see exactly what that means for them."
+        description="Luno never decides who can see what. It copies each tool’s permissions and checks them inside every search. Pick someone to see exactly what that means for them."
       />
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
@@ -92,7 +92,7 @@ export function AccessSettings({
                   className="inline-flex h-8 items-center gap-1.5 rounded-md border border-rule-strong px-3 text-xs hover:border-ink-3"
                 >
                   <EyeIcon className="size-3.5" strokeWidth={1.75} />
-                  Preview Muse as {p.name.split(" ")[0]}
+                  Preview Luno as {p.name.split(" ")[0]}
                 </Link>
               ) : null}
             </div>
@@ -178,7 +178,7 @@ export function AccessSettings({
                 ))}
               </ul>
               <p className="border-t border-rule px-4 py-2.5 text-xs text-ink-3">
-                Muse never uses these in {p.name.split(" ")[0]}’s answers, and never mentions that
+                Luno never uses these in {p.name.split(" ")[0]}’s answers, and never mentions that
                 they exist.
               </p>
             </div>

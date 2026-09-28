@@ -1,6 +1,6 @@
 ---
 name: frontend-developer
-description: Senior frontend craft for this repo's Next.js app. Use for any UI work — pages, marketing sections, app screens, components, forms, copy on screen. Covers the Muse design system (tokens, type, layout), copy rules, motion, accessibility, performance, and the patterns that make an interface look machine-generated so they can be avoided.
+description: Senior frontend craft for this repo's Next.js app. Use for any UI work — pages, marketing sections, app screens, components, forms, copy on screen. Covers the Luno design system (tokens, type, layout), copy rules, motion, accessibility, performance, and the patterns that make an interface look machine-generated so they can be avoided.
 ---
 
 # Frontend developer
@@ -182,7 +182,7 @@ enforces (approvals, audience, restraint) live in pure functions with tests of t
 
 1. `pnpm lint && pnpm typecheck && pnpm build` pass with zero warnings.
 2. `pnpm format` applied.
-3. Screenshots at 360–1440px (`pnpm --filter @muse/web shots`, which fails on horizontal overflow) inspected:
+3. Screenshots at 360–1440px (`pnpm --filter @luno/web shots`, which fails on horizontal overflow) inspected:
    no overflow, orphans in headings, misaligned baselines or cramped mocks.
 4. Keyboard pass: Tab through the page; every stop is visible and logical.
 5. Copy re-read against section 3 and section 4.

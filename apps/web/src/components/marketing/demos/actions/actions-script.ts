@@ -74,7 +74,7 @@ export const proposals: Proposal[] = [
 export type Verdict = "approve" | "automatic" | "blocked"
 
 /** How a proposal was settled, for the audit log. */
-export type Settled = { id: string; by: "person" | "rule" | "muse" }
+export type Settled = { id: string; by: "person" | "rule" | "luno" }
 
 export function auditLine(p: Proposal, by: Settled["by"]) {
   const actor =
@@ -82,8 +82,8 @@ export function auditLine(p: Proposal, by: Settled["by"]) {
       ? "Marcus Oyelaran approved"
       : by === "rule"
         ? `Rule “${p.rule?.name}” approved`
-        : "Muse flagged"
-  return { actor, object: p.object, key: by === "muse" ? null : p.key }
+        : "Luno flagged"
+  return { actor, object: p.object, key: by === "luno" ? null : p.key }
 }
 
 export type Route = { verdict: Verdict; reasons: string[] }

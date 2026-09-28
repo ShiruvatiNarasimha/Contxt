@@ -65,7 +65,7 @@ export function GeneralSettings() {
       </Row>
       <Row label="Address">
         <p className="flex h-9 items-center rounded-md border border-rule bg-paper-sunken px-3 font-mono text-[13px] text-ink-2">
-          muse.so/{workspace.slug}
+          luno.so/{workspace.slug}
         </p>
       </Row>
       <Row
@@ -90,7 +90,7 @@ export function GeneralSettings() {
       </Row>
       <Row
         label="SCIM provisioning"
-        detail="People added or removed in your directory join or leave Muse within minutes."
+        detail="People added or removed in your directory join or leave Luno within minutes."
       >
         <label className="flex items-center justify-between gap-3 text-[13px]">
           <span>{scim ? "Connected to Google Workspace directory" : "Off"}</span>

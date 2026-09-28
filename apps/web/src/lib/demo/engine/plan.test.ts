@@ -113,7 +113,7 @@ describe("the audience rule", () => {
 
   it("still answers a known question from whatever is connected and open to the channel", () => {
     // Only Slack and Teams connected, asked in #launch-atlas: the scripted answer needs
-    // Linear and Google, so Muse searches what is there instead of giving up.
+    // Linear and Google, so Luno searches what is there instead of giving up.
     const p = plan("Why did Atlas slip to Oct 14?", {
       audience: "launch-atlas",
       connected: ["slack", "teams"],

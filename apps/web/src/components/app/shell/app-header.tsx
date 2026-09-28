@@ -18,7 +18,7 @@ import { SECTION_TITLES } from "./nav"
 import { useAppSession } from "./session-context"
 
 export function openCommandMenu() {
-  window.dispatchEvent(new CustomEvent("muse:command"))
+  window.dispatchEvent(new CustomEvent("luno:command"))
 }
 
 export function AppHeader() {
@@ -116,7 +116,7 @@ const NOTES = [
     id: "n-blocked",
     at: "2026-09-24T07:58",
     title: "Blocked an instruction hidden in an email",
-    detail: "An email to Marcus tried to direct Muse. Nothing was sent.",
+    detail: "An email to Marcus tried to direct Luno. Nothing was sent.",
     href: "/actions",
     tone: "muted" as const,
   },

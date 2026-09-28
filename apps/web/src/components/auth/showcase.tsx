@@ -1,7 +1,7 @@
 import { CheckIcon, LockIcon } from "lucide-react"
 
 import { AppIcon, ConnectorLogo } from "@/components/app/common/logos"
-import { MuseMark } from "@/components/app/common/person"
+import { LunoMark } from "@/components/app/common/person"
 import type { AppId, ConnectorId } from "@/lib/demo/providers"
 
 const sources: { app: AppId; title: string; meta: string }[] = [
@@ -34,7 +34,7 @@ export function AuthShowcase() {
       <figure className="relative mx-auto w-full max-w-[520px] motion-safe:animate-rise-in">
         <div className="overflow-hidden rounded-lg border border-rule bg-paper-raised shadow-[0_30px_80px_-40px_rgb(0_0_0/0.8)]">
           <div className="flex items-center justify-between border-b border-rule px-4 py-2.5 font-mono text-[11px] text-ink-3">
-            <span>Ask Muse</span>
+            <span>Ask Luno</span>
             <span className="inline-flex items-center gap-1.5">
               <LockIcon aria-hidden className="size-3" strokeWidth={2} />
               Only you
@@ -45,7 +45,7 @@ export function AuthShowcase() {
               Why did Atlas slip to Oct 14? The board deck still says Sep 30.
             </p>
             <div className="flex gap-3">
-              <MuseMark size="md" />
+              <LunoMark size="md" />
               <div className="min-w-0 space-y-2.5">
                 <ul className="space-y-1 font-mono text-[11px] text-ink-3">
                   {steps.map((s) => (

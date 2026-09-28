@@ -38,7 +38,7 @@ export function DecisionsView({
     <PageBody>
       <PageHeader
         title="Decisions"
-        description="Built by Muse from meetings, threads and tickets as they happen: what was decided, by whom, when, and why. When a decision is reversed, the old one stays, marked as replaced."
+        description="Built by Luno from meetings, threads and tickets as they happen: what was decided, by whom, when, and why. When a decision is reversed, the old one stays, marked as replaced."
       />
       <div className="mt-6 flex flex-wrap gap-1.5">
         {(["all", "current", "proposed", "superseded"] as const).map((f) => (

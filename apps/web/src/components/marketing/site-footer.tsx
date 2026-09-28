@@ -33,8 +33,7 @@ export function SiteFooter() {
         <div className="col-span-12 sm:col-span-6 md:col-span-4">
           <p className="font-mono text-xs tracking-[0.08em] text-ink-3 uppercase">Colophon</p>
           <p className="mt-4 text-[15px] leading-relaxed text-ink-2">
-            Set in Newsreader, Archivo and IBM Plex Mono. In Greek myth the Muses were the daughters
-            of Mnemosyne, the goddess of memory. The name seemed right.
+            Set in Newsreader, Archivo and IBM Plex Mono.
           </p>
         </div>
       </Container>

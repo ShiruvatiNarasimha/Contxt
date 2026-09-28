@@ -110,7 +110,7 @@ export function PersonAvatar({ person, size = "md" }: { person: Person; size?: "
   )
 }
 
-export function MuseAvatar({ size = "md" }: { size?: "sm" | "md" }) {
+export function LunoAvatar({ size = "md" }: { size?: "sm" | "md" }) {
   return (
     <span
       aria-hidden
@@ -119,7 +119,7 @@ export function MuseAvatar({ size = "md" }: { size?: "sm" | "md" }) {
         size === "md" ? "size-8 text-[17px]" : "size-5 text-[12px]",
       )}
     >
-      m
+      l
     </span>
   )
 }

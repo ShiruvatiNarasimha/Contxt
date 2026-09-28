@@ -9,23 +9,23 @@ import { cn } from "@/lib/utils"
 import { people, type Person } from "../../demo-data"
 import { Answer, StepList } from "../../live-demo/conversation"
 import { ToolIcon } from "../../live-demo/tool-icon"
-import { Mention, MessageMeta, MuseAvatar, PersonAvatar } from "../../primitives"
+import { Mention, MessageMeta, LunoAvatar, PersonAvatar } from "../../primitives"
 import { DemoWindow, Playback, WindowTitle } from "../chrome"
 import { useFollow } from "../use-follow"
 import { usePlayhead } from "../use-playhead"
 import {
-  MUSE_ANSWER_S,
-  MUSE_WORKED_S,
+  LUNO_ANSWER_S,
+  LUNO_WORKED_S,
   RACE_END,
   around,
   aroundQuestion,
   channel,
   formatClock,
   formatElapsed,
-  museAnswer,
-  museQuestion,
-  museSources,
-  museSteps,
+  lunoAnswer,
+  lunoQuestion,
+  lunoSources,
+  lunoSteps,
   opensPlace,
   raceAt,
   type RaceFrame,
@@ -39,17 +39,17 @@ const enter = {
 
 export function Race() {
   const root = useRef<HTMLDivElement>(null)
-  const musePane = useRef<HTMLDivElement>(null)
+  const lunoPane = useRef<HTMLDivElement>(null)
   const aroundPane = useRef<HTMLDivElement>(null)
 
   const playhead = usePlayhead(root, RACE_END)
   const f = raceAt(playhead.t)
   const [stepsOpen, setStepsOpen] = useState(false)
-  const museFollow = useFollow(musePane, playhead.t)
+  const lunoFollow = useFollow(lunoPane, playhead.t)
   const aroundFollow = useFollow(aroundPane, playhead.t)
 
   function replay() {
-    museFollow.reset()
+    lunoFollow.reset()
     aroundFollow.reset()
     setStepsOpen(false)
     playhead.restart()
@@ -70,25 +70,25 @@ export function Race() {
               </>
             }
           >
-            {/* Muse first in reading order (and on phones, where it finishes while you watch);
+            {/* Luno first in reading order (and on phones, where it finishes while you watch);
                 on wider screens the old way sits on the left, like a before and after. */}
             <div className="grid md:grid-cols-2">
               <Lane
-                label="Asking Muse"
+                label="Asking Luno"
                 hint={`One question in #${channel}`}
-                mark={<MuseAvatar size="sm" />}
-                pane={musePane}
-                onScroll={museFollow.onScroll}
+                mark={<LunoAvatar size="sm" />}
+                pane={lunoPane}
+                onScroll={lunoFollow.onScroll}
                 className="md:order-2 md:border-l md:border-rule"
                 stats={
                   <Stats
-                    time={formatElapsed(f.muse.elapsed)}
+                    time={formatElapsed(f.luno.elapsed)}
                     interrupted={[]}
-                    settled={f.muse.answered}
+                    settled={f.luno.answered}
                   />
                 }
               >
-                <MuseLane
+                <LunoLane
                   f={f}
                   stepsOpen={stepsOpen}
                   onToggleSteps={() => setStepsOpen((open) => !open)}
@@ -287,7 +287,7 @@ function Outcome({ good, children }: { good?: boolean; children: ReactNode }) {
   )
 }
 
-function MuseLane({
+function LunoLane({
   f,
   stepsOpen,
   onToggleSteps,
@@ -300,36 +300,36 @@ function MuseLane({
     <>
       {f.asked ? (
         <Message author={people.tom} time="10:12">
-          <Mention>@Muse</Mention> {museQuestion}
+          <Mention>@Luno</Mention> {lunoQuestion}
         </Message>
       ) : null}
 
-      {f.muse.thinking ? (
+      {f.luno.thinking ? (
         <m.li {...enter} className="flex gap-3">
-          <MuseAvatar />
+          <LunoAvatar />
           <div className="min-w-0 flex-1">
-            <MessageMeta name="Muse" time="10:12" app />
+            <MessageMeta name="Luno" time="10:12" app />
             <StepList
-              steps={museSteps}
-              status={f.muse.steps}
-              collapsed={f.muse.collapsed && !stepsOpen}
-              canToggle={f.muse.collapsed}
+              steps={lunoSteps}
+              status={f.luno.steps}
+              collapsed={f.luno.collapsed && !stepsOpen}
+              canToggle={f.luno.collapsed}
               open={stepsOpen}
-              summary={`Worked for ${MUSE_WORKED_S.toFixed(1)} s · 51 sources`}
+              summary={`Worked for ${LUNO_WORKED_S.toFixed(1)} s · 51 sources`}
               onToggle={onToggleSteps}
             />
-            {f.muse.answerChars > 0 ? (
+            {f.luno.answerChars > 0 ? (
               <Answer
-                blocks={museAnswer}
-                chars={f.muse.answerChars}
-                streaming={f.muse.streaming}
-                sources={museSources}
+                blocks={lunoAnswer}
+                chars={f.luno.answerChars}
+                streaming={f.luno.streaming}
+                sources={lunoSources}
                 idPrefix="race"
               />
             ) : null}
-            {f.muse.answered ? (
+            {f.luno.answered ? (
               <m.ol {...enter} className="mt-3 space-y-1 border-l border-rule pl-3">
-                {museSources.map((source, i) => (
+                {lunoSources.map((source, i) => (
                   <li
                     key={source.title}
                     id={`race-src-${i + 1}`}
@@ -342,7 +342,7 @@ function MuseLane({
                 ))}
               </m.ol>
             ) : null}
-            {f.muse.action ? (
+            {f.luno.action ? (
               <m.div
                 initial={{ opacity: 0, y: 8, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -362,9 +362,9 @@ function MuseLane({
         </m.li>
       ) : null}
 
-      {f.muse.action ? (
+      {f.luno.action ? (
         <Outcome good>
-          Answered at 10:12, in {formatElapsed(MUSE_ANSWER_S)}. Nobody interrupted, and a fix for
+          Answered at 10:12, in {formatElapsed(LUNO_ANSWER_S)}. Nobody interrupted, and a fix for
           the deck is waiting on Tom.
         </Outcome>
       ) : null}

@@ -1,6 +1,6 @@
 # The product prototype
 
-A clickable, end-to-end version of Muse for demos: sign up with Google, set up a
+A clickable, end-to-end version of Luno for demos: sign up with Google, set up a
 workspace, connect tools (including Microsoft Teams), then use every part of the product.
 Nothing is integrated for real — sign-in, OAuth consent, syncing, the answer engine and the
 action executor are simulated over one consistent fictional company, Halcyon — but each
@@ -9,8 +9,8 @@ piece sits behind the same seams the real product will use.
 ## Running it for a demo
 
 ```bash
-pnpm --filter @muse/web build
-pnpm --filter @muse/web start      # http://localhost:3000
+pnpm --filter @luno/web build
+pnpm --filter @luno/web start      # http://localhost:3000
 ```
 
 Use the production build when presenting: `pnpm dev` compiles each page on first visit,
@@ -22,7 +22,7 @@ To start over for the next audience: user menu (bottom left) → **Reset the dem
 If answers look thin or keep saying “I couldn’t find that”, check two things:
 
 - **How many tools are connected.** The walkthrough assumes all seven recommended ones; with
-  fewer, Muse answers only from what is there and says what’s missing. Ask and Connections
+  fewer, Luno answers only from what is there and says what’s missing. Ask and Connections
   both offer *Connect the rest* / *Connect all recommended*.
 - **Who the answer is for.** The chip under the question box stays on the last audience you
   picked. A channel (highlighted, e.g. `# launch-atlas`) limits answers to what everyone in it
@@ -35,17 +35,17 @@ If answers look thin or keep saying “I couldn’t find that”, check two thin
 2. **Onboarding.** Role → workspace (Halcyon, US) → **Connect tools**: connect Microsoft
    Teams by hand to show the consent screen, the channel picker and the first sync, then
    *Connect all recommended*. Privacy shows exclusions and what is never read. Finish on
-   **Muse is reading** and click *Why did Atlas slip to Oct 14?*.
-3. **Ask.** Watch the steps, then open **Inside Muse**: access check, search, ranking,
+   **Luno is reading** and click *Why did Atlas slip to Oct 14?*.
+3. **Ask.** Watch the steps, then open **Inside Luno**: access check, search, ranking,
    writing. Hover a citation. Approve the proposed slide comment — it runs once, with a key,
    and lands in the audit log.
 4. **The permission rule** (Ask, empty state, *See the permission rule at work*):
-   - *Salaries, as the support intern* — Muse abstains. Only the admin preview reveals what
+   - *Salaries, as the support intern* — Luno abstains. Only the admin preview reveals what
      was hidden, in the inspector, never in the answer.
    - *Atlas, answered in #launch-atlas* — same question, fewer sources; the board deck and the
      meeting transcript drop out because not all 18 people can open them.
    - *Pellam, in the shared Teams channel* — only what the customer can also see.
-   - On any answer, **Share → a channel**: Muse refuses if a source isn’t open to everyone there.
+   - On any answer, **Share → a channel**: Luno refuses if a source isn’t open to everyone there.
 5. **Knowledge → Atlas.** Drag the *What we knew* slider back to Sep 10: the launch date
    returns to Sep 30 with Oct 14 as an undecided proposal.
 6. **Conflicts → Free trial length.** *Verify the answer*, then ask “How long is the free

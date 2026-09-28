@@ -34,7 +34,7 @@ export function KnowledgeView({ entities }: { entities: Entity[] }) {
     <PageBody wide>
       <PageHeader
         title="Projects & customers"
-        description="What Muse has learned, organised around the things your company talks about. Every fact keeps its source and is shown only to people who can open that source."
+        description="What Luno has learned, organised around the things your company talks about. Every fact keeps its source and is shown only to people who can open that source."
       />
 
       <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-4">

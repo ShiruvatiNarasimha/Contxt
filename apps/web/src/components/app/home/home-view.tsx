@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils"
 
 import { BarList, StackedColumns, StatTile, type Series } from "../charts/charts"
 import { AppIcon, LogoTile } from "../common/logos"
-import { MuseMark } from "../common/person"
+import { LunoMark } from "../common/person"
 import { PageBody, Panel, PanelHeader, Pill } from "../common/page"
 import { useAppSession } from "../shell/session-context"
 
@@ -49,13 +49,13 @@ export function HomeView({ welcome }: { welcome: boolean }) {
     <PageBody wide>
       {showWelcome ? (
         <div className="mb-8 flex items-start gap-4 rounded-lg border border-rule bg-paper-raised p-4 motion-safe:animate-rise-in sm:p-5">
-          <MuseMark size="md" />
+          <LunoMark size="md" />
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-semibold">Welcome to {workspace.name}’s shared memory</p>
             <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
               Three things to try: ask anything with{" "}
               <kbd className="rounded border border-rule-strong px-1 font-mono text-[11px]">⌘J</kbd>
-              , open <em>Inside Muse</em> on any answer to see how it was built, and approve the
+              , open <em>Inside Luno</em> on any answer to see how it was built, and approve the
               follow-ups waiting in Actions.
             </p>
           </div>
@@ -79,7 +79,7 @@ export function HomeView({ welcome }: { welcome: boolean }) {
             {greeting()}, {first}.
           </h1>
           <p className="mt-2 text-[15px] text-ink-2">
-            Muse read {knowledgeStats.learnedToday.toLocaleString("en-US")} new things since
+            Luno read {knowledgeStats.learnedToday.toLocaleString("en-US")} new things since
             yesterday.{" "}
             {pending.length ? (
               <>
@@ -154,15 +154,15 @@ function InlineAsk() {
       }}
       className="flex h-11 items-center gap-2 rounded-lg border border-rule-strong bg-paper-raised pr-1.5 pl-3 shadow-[0_1px_2px_rgb(21_20_18/0.04),0_12px_30px_-18px_rgb(21_20_18/0.3)] focus-within:border-ink-3"
     >
-      <MuseMark size="xs" />
+      <LunoMark size="xs" />
       <label htmlFor="home-ask" className="sr-only">
-        Ask Muse
+        Ask Luno
       </label>
       <input
         id="home-ask"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Ask Muse anything…"
+        placeholder="Ask Luno anything…"
         className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-ink-3"
       />
       <button
@@ -433,7 +433,7 @@ function ChangesPanel() {
     <Panel>
       <PanelHeader
         title="What changed this week"
-        meta="decisions, facts and conflicts Muse noticed"
+        meta="decisions, facts and conflicts Luno noticed"
         action={
           <Link href={`${base}/decisions`} className="text-xs text-ink-3 hover:text-ink">
             Decision log →

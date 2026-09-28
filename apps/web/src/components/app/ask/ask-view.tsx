@@ -11,15 +11,15 @@ import { canPostTo, type AudienceId } from "@/lib/demo/access"
 import { ask, stop } from "@/lib/demo/ask-client"
 import type { PersonId } from "@/lib/demo/people"
 import type { AppId } from "@/lib/demo/providers"
-import { useStore, type MuseMessage } from "@/lib/demo/store"
+import { useStore, type LunoMessage } from "@/lib/demo/store"
 import { fmtTime } from "@/lib/demo/time"
 import { cn } from "@/lib/utils"
 
 import { AppIcon } from "../common/logos"
 import { ConnectRestNotice } from "../connections/connect-rest"
-import { Avatar, MuseMark } from "../common/person"
+import { Avatar, LunoMark } from "../common/person"
 import { useAppSession } from "../shell/session-context"
-import { MuseAnswer } from "./answer"
+import { LunoAnswer } from "./answer"
 import { Composer } from "./composer"
 import { Inspector } from "./inspector"
 
@@ -82,9 +82,9 @@ export function AskView({
   const [sheetOpen, setSheetOpen] = useState(false)
 
   const messages = conversation?.messages ?? []
-  const museMessages = messages.filter((m): m is MuseMessage => m.role === "muse")
-  const latest = museMessages.at(-1) ?? null
-  const selected = museMessages.find((m) => m.id === selectedId) ?? latest
+  const lunoMessages = messages.filter((m): m is LunoMessage => m.role === "luno")
+  const latest = lunoMessages.at(-1) ?? null
+  const selected = lunoMessages.find((m) => m.id === selectedId) ?? latest
   const streaming = latest ? latest.status === "thinking" || latest.status === "streaming" : false
 
   const paneRef = useRef<HTMLDivElement>(null)
@@ -221,7 +221,7 @@ export function AskView({
                       )}
                     >
                       <PanelRightIcon className="size-3.5" strokeWidth={1.75} />
-                      Inside Muse
+                      Inside Luno
                     </button>
                   </div>
                 </div>
@@ -251,12 +251,12 @@ export function AskView({
                           </div>
                         </div>
                       ) : (
-                        <MuseAnswer
+                        <LunoAnswer
                           key={msg.id}
                           message={msg}
                           conversationId={conversation!.id}
                           audience={conversation!.audience}
-                          selected={selected?.id === msg.id && museMessages.length > 1}
+                          selected={selected?.id === msg.id && lunoMessages.length > 1}
                           last={msg.id === latest?.id}
                           onInspect={() => inspect(msg.id)}
                           onFollowup={(q) => submit(q)}
@@ -312,8 +312,8 @@ export function AskView({
               side="right"
               className="w-full max-w-[400px] border-rule bg-paper p-0 [&>button]:hidden"
             >
-              <SheetTitle className="sr-only">Inside Muse</SheetTitle>
-              <SheetDescription className="sr-only">How Muse built this answer.</SheetDescription>
+              <SheetTitle className="sr-only">Inside Luno</SheetTitle>
+              <SheetDescription className="sr-only">How Luno built this answer.</SheetDescription>
               <Inspector message={selected} onClose={() => setSheetOpen(false)} />
             </SheetContent>
           </Sheet>
@@ -335,12 +335,12 @@ function EmptyState({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[760px] flex-col px-5 pt-[8vh] pb-16 sm:px-8">
-        <MuseMark size="lg" />
+        <LunoMark size="lg" />
         <h1 className="mt-6 font-serif text-[2.5rem] leading-[1.05] tracking-[-0.025em] sm:text-[3rem]">
           What do you want to <em>know</em>?
         </h1>
         <p className="mt-3 text-[15px] text-ink-2">
-          Muse answers from {connectedCount} connected {connectedCount === 1 ? "tool" : "tools"},
+          Luno answers from {connectedCount} connected {connectedCount === 1 ? "tool" : "tools"},
           with receipts, and only from what you can open.
         </p>
         <ConnectRestNotice className="mt-5" />
@@ -374,7 +374,7 @@ function EmptyState({
         <div className="mt-8 rounded-lg border border-rule bg-paper p-4">
           <p className="text-[13px] font-medium">See the permission rule at work</p>
           <p className="mt-1 text-[13px] leading-relaxed text-ink-3">
-            Ask the same thing as someone else, or where more people will read it. Muse only uses
+            Ask the same thing as someone else, or where more people will read it. Luno only uses
             what every reader can open.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">

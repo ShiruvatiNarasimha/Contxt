@@ -16,7 +16,7 @@ import { useRef, useState, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
-import { MuseAvatar } from "../../primitives"
+import { LunoAvatar } from "../../primitives"
 import { useFollow } from "../use-follow"
 import { usePlayhead } from "../use-playhead"
 import { phone, phoneAt, phoneEnd, type FollowUpId, type Pick } from "./surfaces-script"
@@ -28,7 +28,7 @@ const bubble = {
 }
 
 /**
- * Marcus texting Muse from the hallway before the 10:00 call. Short answers by
+ * Marcus texting Luno from the hallway before the 10:00 call. Short answers by
  * text; the quick replies ask for what a real person would ask for next.
  */
 export function PhoneApp() {
@@ -82,9 +82,9 @@ export function PhoneApp() {
                   </span>
                 </span>
                 <span className="flex flex-col items-center gap-1">
-                  <MuseAvatar />
+                  <LunoAvatar />
                   <span className="flex items-center text-[11px] text-ink-2">
-                    Muse
+                    Luno
                     <ChevronRightIcon aria-hidden className="size-3 text-ink-3" strokeWidth={2} />
                   </span>
                 </span>
@@ -221,7 +221,7 @@ function Typing() {
     <m.p
       {...bubble}
       exit={{ opacity: 0, scale: 0.9 }}
-      aria-label="Muse is typing"
+      aria-label="Luno is typing"
       className="flex w-fit origin-bottom-left gap-1 rounded-[1.1rem] rounded-bl-[0.35rem] bg-paper-sunken px-3 py-3"
     >
       {[0, 1, 2].map((dot) => (

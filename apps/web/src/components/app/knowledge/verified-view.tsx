@@ -49,7 +49,7 @@ export function VerifiedView({
     <PageBody>
       <PageHeader
         title="Verified answers"
-        description="Answers a person has checked and put their name on. When someone asks a close match, Muse answers from here, says who verified it, and skips the search. Each one expires so it gets looked at again."
+        description="Answers a person has checked and put their name on. When someone asks a close match, Luno answers from here, says who verified it, and skips the search. Each one expires so it gets looked at again."
       />
       <ul className="mt-8 space-y-3">
         {rows.map((v) => {

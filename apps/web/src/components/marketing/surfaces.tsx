@@ -24,8 +24,8 @@ const surfaces: {
     label: "Slack",
     icon: <HashIcon aria-hidden className="hidden size-3.5 sm:block" strokeWidth={2.25} />,
     title: "Mention it in any channel, or DM it.",
-    body: "Muse answers in the thread, with sources. In shared channels it only uses what everyone present can already see.",
-    tryIt: "Add it to the deal when Muse offers.",
+    body: "Luno answers in the thread, with sources. In shared channels it only uses what everyone present can already see.",
+    tryIt: "Add it to the deal when Luno offers.",
     app: <SlackApp />,
   },
   {
@@ -33,7 +33,7 @@ const surfaces: {
     label: "Email",
     icon: <BrandIcon slug="gmail" mono aria-hidden className="hidden size-3.5 sm:block" />,
     title: "Cc it, forward to it, or let it draft.",
-    body: "Hand Muse a thread and an instruction. It logs, schedules and drafts, and its replies go to you, never over your head.",
+    body: "Hand Luno a thread and an instruction. It logs, schedules and drafts, and its replies go to you, never over your head.",
     tryIt: "Undo the reminder it sets.",
     app: <MailApp />,
   },
@@ -51,7 +51,7 @@ const surfaces: {
     label: "Your AI tools",
     icon: <TerminalIcon aria-hidden className="hidden size-3.5 sm:block" strokeWidth={2} />,
     title: "Claude, ChatGPT, Cursor: anything that speaks MCP.",
-    body: "Connect Muse once and the assistants your team already uses can look things up in your company’s memory, with your permissions and nobody else’s.",
+    body: "Connect Luno once and the assistants your team already uses can look things up in your company’s memory, with your permissions and nobody else’s.",
     tryIt: "Allow the tool call, or don’t.",
     app: <TerminalApp />,
   },
@@ -84,7 +84,7 @@ export function Surfaces() {
         <Tabs defaultValue="slack" className="col-span-12 gap-0">
           <TabsList
             variant="line"
-            aria-label="Where you can use Muse"
+            aria-label="Where you can use Luno"
             className="h-auto w-full flex-wrap justify-start gap-x-4 border-b border-rule p-0 group-data-[orientation=horizontal]/tabs:h-auto sm:gap-x-6"
           >
             {surfaces.map((surface) => (

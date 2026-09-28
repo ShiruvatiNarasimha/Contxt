@@ -5,9 +5,9 @@
 // No `next/headers` here: this module also runs inside the proxy.
 import type { ConnectorId } from "./providers"
 
-export const SESSION_COOKIE = "muse_session"
-export const WORKSPACE_COOKIE = "muse_workspace"
-export const CONNECTIONS_COOKIE = "muse_connections"
+export const SESSION_COOKIE = "luno_session"
+export const WORKSPACE_COOKIE = "luno_workspace"
+export const CONNECTIONS_COOKIE = "luno_connections"
 
 export type AuthProvider = "google" | "microsoft" | "email"
 

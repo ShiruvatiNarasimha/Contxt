@@ -1,5 +1,5 @@
 // Brand marks from Simple Icons (CC0; https://simpleicons.org). Trademarks belong to
-// their owners and appear only to say which tools Muse reads from. Slack is not in
+// their owners and appear only to say which tools Luno reads from. Slack is not in
 // Simple Icons (removed at Slack’s request): inside product mocks Slack contexts use a
 // channel glyph, and the one place that names Slack as a source uses `SlackMark`.
 import type { SVGProps } from "react"
@@ -98,7 +98,7 @@ export function brandTitle(slug: BrandSlug) {
 
 /**
  * Slack’s four-colour mark, drawn from its published geometry. Used only to say that
- * Muse reads from Slack, as Slack’s brand guidelines allow for integrations.
+ * Luno reads from Slack, as Slack’s brand guidelines allow for integrations.
  */
 export function SlackMark({ className, ...props }: Omit<SVGProps<SVGSVGElement>, "children">) {
   return (

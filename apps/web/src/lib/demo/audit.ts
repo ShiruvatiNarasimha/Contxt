@@ -9,7 +9,7 @@ export type AuditCategory =
 export type AuditEvent = {
   id: string
   at: string
-  actor: PersonId | "muse" | "rule"
+  actor: PersonId | "luno" | "rule"
   /** Shown after the actor: “approved”, “connected”… */
   verb: string
   object: string
@@ -22,7 +22,7 @@ export const auditEvents: AuditEvent[] = [
   {
     id: "ev-1",
     at: "2026-09-24T09:02",
-    actor: "muse",
+    actor: "luno",
     verb: "proposed",
     object: "comment on Q3 board update · slide 6",
     category: "action",
@@ -31,7 +31,7 @@ export const auditEvents: AuditEvent[] = [
   {
     id: "ev-2",
     at: "2026-09-24T08:58",
-    actor: "muse",
+    actor: "luno",
     verb: "proposed",
     object: "note → Acme — FY27 renewal",
     category: "action",
@@ -40,7 +40,7 @@ export const auditEvents: AuditEvent[] = [
   {
     id: "ev-3",
     at: "2026-09-24T08:34",
-    actor: "muse",
+    actor: "luno",
     verb: "proposed",
     object: "Teams reply → Pellam × Halcyon › Rollout",
     category: "action",
@@ -58,7 +58,7 @@ export const auditEvents: AuditEvent[] = [
   {
     id: "ev-5",
     at: "2026-09-24T08:30",
-    actor: "muse",
+    actor: "luno",
     verb: "sent",
     object: "morning briefs to 118 people",
     category: "action",
@@ -67,7 +67,7 @@ export const auditEvents: AuditEvent[] = [
   {
     id: "ev-6",
     at: "2026-09-24T07:58",
-    actor: "muse",
+    actor: "luno",
     verb: "blocked",
     object: "email instruction from “Acme Accounts”",
     category: "security",
@@ -97,7 +97,7 @@ export const auditEvents: AuditEvent[] = [
     at: "2026-09-23T11:02",
     actor: "nadia",
     verb: "excluded",
-    object: "#people-ops from Muse",
+    object: "#people-ops from Luno",
     category: "access",
     detail: "Nothing from the channel was fetched",
     ip: "98.44.201.7",
@@ -105,7 +105,7 @@ export const auditEvents: AuditEvent[] = [
   {
     id: "ev-10",
     at: "2026-09-22T16:40",
-    actor: "muse",
+    actor: "luno",
     verb: "rebuilt access for",
     object: "Dana Whitfield",
     category: "access",
@@ -132,7 +132,7 @@ export const auditEvents: AuditEvent[] = [
   {
     id: "ev-13",
     at: "2026-09-11T15:02",
-    actor: "muse",
+    actor: "luno",
     verb: "detected",
     object: "conflict: Atlas launch date (board deck vs launch sync)",
     category: "knowledge",

@@ -1,5 +1,5 @@
 // The permission check: one question about the Acme renewal, asked by different
-// people in different places. For each reader Muse works out what they can open,
+// people in different places. For each reader Luno works out what they can open,
 // checks every candidate source against every reader, and builds the answer only
 // from what passed. Pure: check() is the rule, lensAt(t, answer) is the playback.
 // Halcyon universe, Thursday Sep 24, 2026.

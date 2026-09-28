@@ -50,7 +50,7 @@ export function Hero() {
 
             <div className="col-span-12 motion-safe:animate-rise-in motion-safe:[animation-delay:450ms] lg:col-span-5 lg:pb-3">
               <p className="max-w-[31rem] text-[1.1875rem] leading-[1.55] text-ink-2">
-                Muse remembers what your team said, decided and shipped across Slack, email, docs,
+                Luno remembers what your team said, decided and shipped across Slack, email, docs,
                 tickets and code, and answers with receipts, or does the follow-up, wherever you
                 ask.
               </p>

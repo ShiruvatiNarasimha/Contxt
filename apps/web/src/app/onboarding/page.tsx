@@ -4,7 +4,7 @@ import { redirect } from "next/navigation"
 import { OnboardingFlow } from "@/components/onboarding/flow"
 import { connectedIds, readSession } from "@/lib/demo/session"
 
-export const metadata: Metadata = { title: "Set up Muse" }
+export const metadata: Metadata = { title: "Set up Luno" }
 
 export default async function OnboardingPage() {
   const { session, workspace, connections } = await readSession()

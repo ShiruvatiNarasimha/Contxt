@@ -12,9 +12,9 @@ import { Kbd } from "../common/page"
 
 const SHORTCUTS: [keys: string[], what: string][] = [
   [["⌘", "K"], "Search, jump anywhere, or ask"],
-  [["⌘", "J"], "Ask Muse"],
+  [["⌘", "J"], "Ask Luno"],
   [["⌘", "B"], "Show or hide the sidebar"],
-  [["⌘", "I"], "Show or hide Inside Muse (while asking)"],
+  [["⌘", "I"], "Show or hide Inside Luno (while asking)"],
   [["Enter"], "Send a question"],
   [["Shift", "Enter"], "New line"],
   [["Esc"], "Stop an answer that’s still writing"],

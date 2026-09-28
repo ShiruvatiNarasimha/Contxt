@@ -51,7 +51,7 @@ export function Inspector({
   return (
     <div className="flex h-full min-h-0 flex-col bg-paper">
       <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-rule px-4">
-        <span className="text-[13px] font-semibold">Inside Muse</span>
+        <span className="text-[13px] font-semibold">Inside Luno</span>
         {frame.done ? (
           <span className="font-mono text-[11px] text-ink-3 tabular-nums">
             {formatMs(total)} on our side

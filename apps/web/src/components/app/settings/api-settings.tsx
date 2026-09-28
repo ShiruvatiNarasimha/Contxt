@@ -30,7 +30,7 @@ const SEEDED_KEYS = [
   {
     id: "k1",
     name: "zapier-sync",
-    prefix: "muse_live_7Hq2",
+    prefix: "luno_live_7Hq2",
     created: "2026-06-03T10:00",
     by: "Felix Wagner",
     scopes: "read:answers",
@@ -39,7 +39,7 @@ const SEEDED_KEYS = [
   {
     id: "k2",
     name: "warehouse-export",
-    prefix: "muse_live_c91X",
+    prefix: "luno_live_c91X",
     created: "2026-08-12T15:20",
     by: "Kenji Watanabe",
     scopes: "read:insights",
@@ -79,12 +79,12 @@ export function ApiSettings() {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
   const [secret, setSecret] = useState<string | null>(null)
-  const url = `https://mcp.muse.so/${workspace.slug}/mcp`
-  const config = JSON.stringify({ mcpServers: { muse: { type: "http", url } } }, null, 2)
+  const url = `https://mcp.luno.so/${workspace.slug}/mcp`
+  const config = JSON.stringify({ mcpServers: { luno: { type: "http", url } } }, null, 2)
 
   const create = (e: React.FormEvent) => {
     e.preventDefault()
-    const key = `muse_live_${Array.from({ length: 32 }, () => "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 56)]).join("")}`
+    const key = `luno_live_${Array.from({ length: 32 }, () => "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 56)]).join("")}`
     setState((s) => ({
       ...s,
       apiKeys: [
@@ -110,12 +110,12 @@ export function ApiSettings() {
     <div>
       <SettingsHeader
         title="API & MCP"
-        description="Use Muse’s memory from Claude, ChatGPT, Cursor and your own tools. Every call goes through the same permission check as the web app."
+        description="Use Luno’s memory from Claude, ChatGPT, Cursor and your own tools. Every call goes through the same permission check as the web app."
       />
 
       <Row
         label="MCP server"
-        detail="Streamable HTTP with OAuth 2.1. People sign in as themselves; Muse answers with their access and nobody else’s."
+        detail="Streamable HTTP with OAuth 2.1. People sign in as themselves; Luno answers with their access and nobody else’s."
       >
         <div className="flex items-center gap-1 rounded-md border border-rule bg-paper-sunken pr-1 pl-3">
           <code className="min-w-0 flex-1 truncate py-2 font-mono text-[12px]">{url}</code>
@@ -238,7 +238,7 @@ export function ApiSettings() {
             </DialogTitle>
             <DialogDescription>
               {secret
-                ? "This is the only time it’s shown. Muse keeps a hash."
+                ? "This is the only time it’s shown. Luno keeps a hash."
                 : "Keys act as a service identity with read scopes."}
             </DialogDescription>
           </DialogHeader>

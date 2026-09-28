@@ -200,7 +200,7 @@ export function SearchView() {
                   className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium hover:text-signal"
                 >
                   <MessageSquareTextIcon className="size-3.5" strokeWidth={1.75} />
-                  Ask Muse instead
+                  Ask Luno instead
                 </Link>
               </div>
             ) : (

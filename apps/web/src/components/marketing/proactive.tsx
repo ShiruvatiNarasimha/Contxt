@@ -16,7 +16,7 @@ export function Proactive() {
             It speaks up when it matters. Otherwise, it stays quiet.
           </h2>
           <p className="mt-6 max-w-[40rem] text-[1.1875rem] leading-[1.55] text-ink-2">
-            Muse notices what’s about to go wrong: a promise that slipped, a meeting nobody prepared
+            Luno notices what’s about to go wrong: a promise that slipped, a meeting nobody prepared
             for, a doc about to mislead a new hire. Then it tells the one person who can fix it.
             Everything else waits, goes to whoever owns it, or never gets sent.
           </p>

@@ -1,4 +1,4 @@
-// What Muse has learned from the corpus: entities, dated facts, timelines, decisions,
+// What Luno has learned from the corpus: entities, dated facts, timelines, decisions,
 // conflicts, verified answers and commitments (docs/architecture.md §6.5, §11).
 // Every derived item names its source documents, and it is shown to a person only if
 // they can open all of them (principle 2). Nothing here is stored per viewer; pages

@@ -1,6 +1,6 @@
-# Muse
+# Luno
 
-Shared memory for your company. Muse reads across Slack, email, docs, tickets and meetings,
+Shared memory for your company. Luno reads across Slack, email, docs, tickets and meetings,
 remembers who decided what and why, and answers — or does the follow-up — wherever your team
 already works. Every answer cites its sources and respects the permissions of the tools they
 came from.

@@ -10,8 +10,8 @@ import {
   around,
   formatClock,
   formatElapsed,
-  museAnswer,
-  museSources,
+  lunoAnswer,
+  lunoSources,
   raceAt,
   simAt,
 } from "./race-script"
@@ -21,7 +21,7 @@ describe("race", () => {
     const f = raceAt(0)
     expect(f.asked).toBe(false)
     expect(f.around.shown).toBe(0)
-    expect(f.muse.thinking).toBe(false)
+    expect(f.luno.thinking).toBe(false)
     expect(f.sim).toBe(SIM_START)
   })
 
@@ -41,10 +41,10 @@ describe("race", () => {
     expect(raceAt(FAST_FORWARD_AT).fastForward).toBe(true)
   })
 
-  it("has Muse answer before the fast-forward starts", () => {
+  it("has Luno answer before the fast-forward starts", () => {
     const f = raceAt(FAST_FORWARD_AT - 1)
-    expect(f.muse.answered).toBe(true)
-    expect(f.muse.action).toBe(true)
+    expect(f.luno.answered).toBe(true)
+    expect(f.luno.action).toBe(true)
     expect(f.around.shown).toBe(0)
   })
 
@@ -70,14 +70,14 @@ describe("race", () => {
     expect(f.around.outcome).toBe(true)
     expect(f.around.interrupted).toEqual([people.dana, people.priya, people.sofia])
     expect(formatElapsed(f.around.elapsed)).toBe("4 h 28 min")
-    expect(f.muse.elapsed).toBeLessThan(10)
+    expect(f.luno.elapsed).toBeLessThan(10)
   })
 
   it("cites only sources it lists", () => {
-    const cites = museAnswer.flatMap((b) =>
+    const cites = lunoAnswer.flatMap((b) =>
       b.runs.flatMap((r) => (typeof r === "object" && "cite" in r ? [r.cite] : [])),
     )
-    for (const n of cites) expect(museSources[n - 1]).toBeDefined()
+    for (const n of cites) expect(lunoSources[n - 1]).toBeDefined()
   })
 
   it("formats clocks and durations", () => {

@@ -48,7 +48,7 @@ export function ConnectionsView() {
     <PageBody wide>
       <PageHeader
         title="Connections"
-        description="Muse reads each tool with the permissions it already has, and keeps them in sync. Connect more tools to widen what it can answer from."
+        description="Luno reads each tool with the permissions it already has, and keeps them in sync. Connect more tools to widen what it can answer from."
         actions={
           <ConnectRestButton label="Connect all recommended" className="h-9 px-3.5 text-[13px]" />
         }
@@ -118,7 +118,7 @@ export function ConnectionsView() {
                   {c.surface ? (
                     <p className="mt-2 inline-flex items-center gap-1.5 font-mono text-[10px] text-ink-3">
                       <MessageSquareTextIcon className="size-3" strokeWidth={1.75} />
-                      Muse answers in {c.name} too
+                      Luno answers in {c.name} too
                     </p>
                   ) : null}
                 </div>
@@ -174,7 +174,7 @@ export function ConnectionsView() {
             category: "connection",
           })
           toast.success(`${connectorById[id].name} connected`, {
-            description: "Muse is reading it now, newest first.",
+            description: "Luno is reading it now, newest first.",
           })
           router.refresh()
         }}

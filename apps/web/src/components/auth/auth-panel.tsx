@@ -15,7 +15,7 @@ type Stage = "start" | "email-sent" | "sso"
 
 const copy = {
   signup: {
-    title: "Create your Muse account",
+    title: "Create your Luno account",
     lead: "Connect your tools in a few minutes. Useful answers start within the hour.",
     switchText: "Already have an account?",
     switchLink: "Sign in",
@@ -24,7 +24,7 @@ const copy = {
   signin: {
     title: "Welcome back",
     lead: "Sign in to your company’s shared memory.",
-    switchText: "New to Muse?",
+    switchText: "New to Luno?",
     switchLink: "Create an account",
     switchHref: "/signup",
   },
@@ -245,7 +245,7 @@ export function AuthPanel({ mode, next }: { mode: "signin" | "signup"; next?: st
         </Link>
       </p>
       <p className="mt-3 max-w-[36ch] text-xs leading-relaxed text-ink-3">
-        By continuing you agree to Muse’s Terms and acknowledge its Privacy Policy. Muse never
+        By continuing you agree to Luno’s Terms and acknowledge its Privacy Policy. Luno never
         trains models on your data.
       </p>
 

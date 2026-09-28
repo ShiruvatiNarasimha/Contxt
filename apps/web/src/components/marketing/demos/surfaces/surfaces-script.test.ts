@@ -75,7 +75,7 @@ describe("phone", () => {
 })
 
 describe("terminal", () => {
-  it("waits for the reader before touching Muse", () => {
+  it("waits for the reader before touching Luno", () => {
     const f = terminalAt(TERMINAL_GATE, null)
     expect(f.asking).toBe(true)
     expect(f.calls.every((s) => s === "pending")).toBe(true)

@@ -44,7 +44,7 @@ export function InsightsView({ docs }: { docs: Record<string, DocMeta> }) {
     <PageBody wide>
       <PageHeader
         title="Insights"
-        description={`How ${workspace.name} uses Muse, how good the answers are, and where knowledge is missing. Aggregates only: no one’s questions are shown to anyone else.`}
+        description={`How ${workspace.name} uses Luno, how good the answers are, and where knowledge is missing. Aggregates only: no one’s questions are shown to anyone else.`}
         actions={
           <div
             className="inline-flex rounded-md border border-rule-strong bg-paper-raised p-0.5"
@@ -186,7 +186,7 @@ export function InsightsView({ docs }: { docs: Record<string, DocMeta> }) {
                           toast.success(
                             `Asked ${people[g.owner].name.split(" ")[0]} to write it up`,
                             {
-                              description: `${g.asked} people asked this. Muse will use the doc as soon as it exists.`,
+                              description: `${g.asked} people asked this. Luno will use the doc as soon as it exists.`,
                             },
                           )
                         }}
@@ -202,7 +202,7 @@ export function InsightsView({ docs }: { docs: Record<string, DocMeta> }) {
           </table>
         </Panel>
         <Panel>
-          <PanelHeader title="Teams using Muse" meta="asked at least once this week" />
+          <PanelHeader title="Teams using Luno" meta="asked at least once this week" />
           <div className="px-4 py-4">
             <BarList
               items={adoption.map((a) => ({

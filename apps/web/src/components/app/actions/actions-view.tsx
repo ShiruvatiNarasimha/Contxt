@@ -75,7 +75,7 @@ export function ActionsView({ docs }: { docs: Record<string, DocMeta> }) {
     <PageBody wide>
       <PageHeader
         title="Actions"
-        description="Muse proposes. A person, or a rule your workspace set, says yes. A separate executor runs it exactly once and writes it to the audit log."
+        description="Luno proposes. A person, or a rule your workspace set, says yes. A separate executor runs it exactly once and writes it to the audit log."
         actions={
           <Link
             href={`${base}/settings/policies`}
@@ -186,7 +186,7 @@ function pipeline(a: LiveAction): { key: string; title: string; state: StepState
       key: "propose",
       title: "Propose",
       state: s === "blocked" ? "stopped" : "done",
-      note: `Muse drafted it from ${a.via.charAt(0).toLowerCase()}${a.via.slice(1)}`,
+      note: `Luno drafted it from ${a.via.charAt(0).toLowerCase()}${a.via.slice(1)}`,
     },
     {
       key: "rules",
@@ -493,8 +493,8 @@ function Detail({ action: a, docs }: { action: LiveAction; docs: Record<string, 
                   {fmtDateTime(e.at).split(", ").slice(1).join(", ")}
                 </span>
                 <span className="truncate text-ink-2">
-                  {e.actor === "muse"
-                    ? "Muse"
+                  {e.actor === "luno"
+                    ? "Luno"
                     : e.actor === "rule"
                       ? "Rule"
                       : (people[e.actor]?.name ?? e.actor)}{" "}

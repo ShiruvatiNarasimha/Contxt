@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 
 import { people } from "../../demo-data"
 import { ToolIcon } from "../../live-demo/tool-icon"
-import { FigCaption, MockButton, MuseAvatar } from "../../primitives"
+import { FigCaption, MockButton, LunoAvatar } from "../../primitives"
 import { DemoWindow, PaneLabel, WindowTitle } from "../chrome"
 import { progress, usePlayhead } from "../use-playhead"
 import { BAR, candidates, selectBrief, type Brief, type Candidate } from "./brief-script"
@@ -130,7 +130,7 @@ export function BriefEngine() {
             </div>
           </DemoWindow>
           <FigCaption figure="4">
-            Everything Muse could have told Priya on Thursday, ranked by how much it matters to her.
+            Everything Luno could have told Priya on Thursday, ranked by how much it matters to her.
             Only what clears the bar and fits her limit reaches her.
           </FigCaption>
         </figure>
@@ -145,7 +145,7 @@ function Ranked({ brief, fill }: { brief: Brief; fill: number }) {
 
   return (
     <section
-      aria-label="Everything Muse could have sent, ranked"
+      aria-label="Everything Luno could have sent, ranked"
       className="min-w-0 border-t border-rule bg-paper md:order-first md:border-t-0 md:border-r"
     >
       <div className="flex h-11 items-center justify-between gap-3 border-b border-rule px-4">
@@ -214,8 +214,8 @@ function Inbox({ brief, limit }: { brief: Brief; limit: number }) {
   return (
     <section aria-label="What Priya gets" className="flex min-w-0 flex-col">
       <div className="flex h-11 items-center gap-2 border-b border-rule px-4">
-        <MuseAvatar size="sm" />
-        <span className="text-[13px] font-semibold">Muse</span>
+        <LunoAvatar size="sm" />
+        <span className="text-[13px] font-semibold">Luno</span>
         <span className="truncate text-xs text-ink-3">· Direct message to {people.priya.name}</span>
       </div>
       <div className="flex-1 px-4 py-4">
@@ -263,7 +263,7 @@ function Inbox({ brief, limit }: { brief: Brief; limit: number }) {
           {brief.roomLeft > 0 ? (
             <Grow key="room" as="div">
               <p className="border-t border-rule pt-3 text-xs leading-relaxed text-ink-3">
-                Room for {limit}, but only {brief.brief.length} cleared the bar. Muse doesn’t fill a
+                Room for {limit}, but only {brief.brief.length} cleared the bar. Luno doesn’t fill a
                 brief to look busy.
               </p>
             </Grow>

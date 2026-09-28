@@ -1,6 +1,6 @@
 # LLM platform
 
-Everything Muse does with a model: which model for which job, how requests are shaped,
+Everything Luno does with a model: which model for which job, how requests are shaped,
 how cost and quality are controlled, and how it is tested. API details were checked
 against the Claude API reference on 2026-09-26; re-check model IDs and beta flags when
 you implement (they move).

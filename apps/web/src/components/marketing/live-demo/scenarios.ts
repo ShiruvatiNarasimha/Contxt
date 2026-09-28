@@ -573,7 +573,7 @@ const acme: Scenario = {
 const salary: Scenario = {
   id: "salary",
   prompt: "Salaries, as an intern",
-  channel: { name: "Muse", dm: true, members: 2 },
+  channel: { name: "Luno", dm: true, members: 2 },
   asker: people.sam,
   time: "14:03",
   history: [],

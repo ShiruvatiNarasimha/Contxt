@@ -78,8 +78,8 @@ export function AvatarStack({
   )
 }
 
-/** Muse’s own mark: an italic serif “m” on ink. */
-export function MuseMark({
+/** Luno’s own mark: an italic serif “l” on ink. */
+export function LunoMark({
   size = "md",
   className,
 }: {
@@ -98,7 +98,7 @@ export function MuseMark({
         className,
       )}
     >
-      m
+      l
     </span>
   )
 }
