@@ -1,6 +1,6 @@
 // Route guard (Next 16’s middleware). An optimistic check on the prototype’s session
 // cookies: signed-out visitors go to /signin, signed-in people without a workspace go
-// to onboarding, and the auth pages send signed-in people straight to their workspace.
+// to onboarding, and the auth pages send signed-in people straight to Ask in their workspace.
 // Pages still check the session themselves; this only saves a render.
 //
 // Only page visits are redirected. Server Actions (and any other non-GET request) always
@@ -12,6 +12,7 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import {
   decode,
+  landingPath,
   SESSION_COOKIE,
   WORKSPACE_COOKIE,
   type Session,
@@ -27,14 +28,14 @@ export function proxy(request: NextRequest) {
   const to = (path: string) => NextResponse.redirect(new URL(path, request.url))
 
   if (pathname === "/signin" || pathname === "/signup") {
-    if (session && workspace) return to(`/${workspace.slug}`)
+    if (session && workspace) return to(landingPath(workspace.slug))
     if (session) return to("/onboarding")
     return NextResponse.next()
   }
 
   if (pathname.startsWith("/onboarding")) {
     if (!session) return to("/signup")
-    if (workspace) return to(`/${workspace.slug}`)
+    if (workspace) return to(landingPath(workspace.slug))
     return NextResponse.next()
   }
 

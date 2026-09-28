@@ -44,6 +44,11 @@ export function decode<T>(raw: string | undefined): T | null {
   }
 }
 
+/** Where the app opens for a workspace: Ask Luno. Home stays one click away in the sidebar. */
+export function landingPath(slug: string) {
+  return `/${slug}/ask`
+}
+
 export function slugify(name: string) {
   return (
     name

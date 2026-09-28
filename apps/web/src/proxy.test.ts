@@ -24,9 +24,13 @@ const isRedirect = (res: Response) => res.status >= 300 && res.status < 400
 
 describe("proxy", () => {
   it("sends page visits to the right place", () => {
+    // Signed-in people with a workspace land on Ask, not Home.
     const toWorkspace = proxy(request("/onboarding", { cookies: [session, workspace] }))
     expect(isRedirect(toWorkspace)).toBe(true)
-    expect(toWorkspace.headers.get("location")).toBe("http://localhost:3000/halcyon")
+    expect(toWorkspace.headers.get("location")).toBe("http://localhost:3000/halcyon/ask")
+
+    const fromSignin = proxy(request("/signin", { cookies: [session, workspace] }))
+    expect(fromSignin.headers.get("location")).toBe("http://localhost:3000/halcyon/ask")
 
     const toSignin = proxy(request("/halcyon/ask"))
     expect(toSignin.headers.get("location")).toBe(

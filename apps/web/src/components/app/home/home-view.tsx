@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRightIcon, ArrowUpIcon, CheckIcon, SparklesIcon, XIcon } from "lucide-react"
+import { ArrowRightIcon, ArrowUpIcon, CheckIcon, SparklesIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -37,39 +37,15 @@ const SERIES: Series[] = SURFACES.map((s, i) => ({
   color: `var(--viz-${i + 1})`,
 }))
 
-export function HomeView({ welcome }: { welcome: boolean }) {
-  const { people, base, workspace } = useAppSession()
+export function HomeView() {
+  const { people, base } = useAppSession()
   const me = people.tom
   const first = me.name.split(" ")[0]
-  const [showWelcome, setShowWelcome] = useState(welcome)
   const actions = useLiveActions()
   const pending = actions.filter((a) => a.status === "proposed" && a.approver === "tom")
 
   return (
     <PageBody wide>
-      {showWelcome ? (
-        <div className="mb-8 flex items-start gap-4 rounded-lg border border-rule bg-paper-raised p-4 motion-safe:animate-rise-in sm:p-5">
-          <LunoMark size="md" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold">Welcome to {workspace.name}’s shared memory</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
-              Three things to try: ask anything with{" "}
-              <kbd className="rounded border border-rule-strong px-1 font-mono text-[11px]">⌘J</kbd>
-              , open <em>Inside Luno</em> on any answer to see how it was built, and approve the
-              follow-ups waiting in Actions.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowWelcome(false)}
-            aria-label="Dismiss"
-            className="text-ink-3 hover:text-ink"
-          >
-            <XIcon className="size-4" />
-          </button>
-        </div>
-      ) : null}
-
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-end">
         <div>
           <p className="font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">

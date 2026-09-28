@@ -9,6 +9,7 @@ import { SessionProvider } from "@/components/app/shell/session-context"
 import { AppToaster, ThemeSync } from "@/components/app/shell/theme-sync"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { connectedIds, peopleFor, readSession } from "@/lib/demo/session"
+import { landingPath } from "@/lib/demo/session-shared"
 
 export const metadata: Metadata = {
   title: { default: "Luno", template: "%s · Luno" },
@@ -18,9 +19,9 @@ export const metadata: Metadata = {
 export default async function WorkspaceLayout({ children, params }: LayoutProps<"/[workspace]">) {
   const { workspace: slug } = await params
   const { session, workspace, connections } = await readSession()
-  if (!session) redirect(`/signin?next=/${slug}`)
+  if (!session) redirect(`/signin?next=${landingPath(slug)}`)
   if (!workspace) redirect("/onboarding")
-  if (workspace.slug !== slug) redirect(`/${workspace.slug}`)
+  if (workspace.slug !== slug) redirect(landingPath(workspace.slug))
 
   const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false"
 

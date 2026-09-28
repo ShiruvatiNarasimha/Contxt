@@ -156,10 +156,9 @@ export function OnboardingFlow({
           ...(exclusions.legal ? [] : ["x-legal"]),
         ],
       }))
+      // The workspace opens on Ask; a question picked on the reading screen is asked there.
       router.push(
-        firstQuestion
-          ? `${result.next}/ask?q=${encodeURIComponent(firstQuestion)}`
-          : `${result.next}?welcome=1`,
+        firstQuestion ? `${result.next}?q=${encodeURIComponent(firstQuestion)}` : result.next,
       )
     })
   }

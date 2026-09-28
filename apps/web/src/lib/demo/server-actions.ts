@@ -13,6 +13,7 @@ import {
   COOKIE_OPTIONS,
   decode,
   encode,
+  landingPath,
   SESSION_COOKIE,
   slugify,
   WORKSPACE_COOKIE,
@@ -40,7 +41,7 @@ export async function signIn(
   }
   store.set(SESSION_COOKIE, encode(session), COOKIE_OPTIONS)
   const workspace = decode<Workspace>(store.get(WORKSPACE_COOKIE)?.value)
-  return { next: workspace ? `/${workspace.slug}` : "/onboarding" }
+  return { next: workspace ? landingPath(workspace.slug) : "/onboarding" }
 }
 
 export async function signOut() {
@@ -71,7 +72,7 @@ export async function createWorkspace(
     createdAt: Date.now(),
   }
   store.set(WORKSPACE_COOKIE, encode(workspace), COOKIE_OPTIONS)
-  return { next: `/${workspace.slug}` }
+  return { next: landingPath(workspace.slug) }
 }
 
 const Ids = z.array(z.string()).max(20)
