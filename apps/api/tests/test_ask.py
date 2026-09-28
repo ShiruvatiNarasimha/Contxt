@@ -5,6 +5,7 @@ a source is out of reach, stoppable, and honest when there is nothing to go on."
 import asyncio
 import json
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -18,6 +19,7 @@ from muse_api.answers import engine
 from muse_api.llm.fake import FakeLLM
 from muse_api.llm.types import Cite, LLMError, TextDelta
 from muse_api.models import Answer, AnswerStatus, UsageEvent
+from muse_api.retrieval.search import Hit, Passage
 from muse_api.runtime import Runtime
 from muse_api.services.workspaces import access as workspace_access
 from tests.factories import SignedIn
@@ -143,6 +145,30 @@ async def test_an_answer_streams_with_sources_and_citations(
     ).json()["conversations"]
     assert [(c["id"], c["questions"]) for c in listed] == [(conversation_id, 1)]
     assert await count(session, select(func.count()).select_from(UsageEvent)) == 1
+
+
+async def test_answers_follow_the_tickets_and_prs_their_sources_name(
+    halcyon: Halcyon,
+    client: AsyncClient,
+    session: AsyncSession,
+    runtime: Runtime,
+    llm: FakeLLM,
+) -> None:
+    """The launch sync transcript says "Priya walked through ATL-212": the ticket that
+    explains the slip shares no words with the question, but it comes along."""
+    await synced(client, session, runtime, halcyon, "slack", "google", "notion", "linear")
+    events = await ask(client, halcyon, halcyon.owner, "Why did Atlas slip to Oct 14?")
+    found = titles(events)
+    assert "ATL-212 · Retries fail above 2k rps" in found
+    assert found.index("ATL-212 · Retries fail above 2k rps") > found.index(
+        "Launch sync · transcript 14:32"
+    )
+
+    # Only what the asker can open: Sam can't open the transcript, so its reference
+    # leads nowhere for him (the ticket itself is open to everyone).
+    sam = await join(client, halcyon, "sam@halcyon.io", "Sam Ortiz")
+    events = await ask(client, halcyon, sam, "Why did Atlas slip to Oct 14?")
+    assert "Launch sync · transcript 14:32" not in titles(events)
 
 
 async def test_nothing_to_go_on_means_saying_so_without_calling_a_model(
@@ -525,3 +551,33 @@ async def test_sharing_checks_every_source_against_the_new_readers(
         await client.post(url, json={"audience": "dm"}, headers=halcyon.owner.headers)
     ).json()
     assert private == {"ok": True, "blocked": 0, "readers": 1}
+
+
+def hit(size: int) -> Hit:
+    passage = Passage(
+        chunk_id=uuid.uuid4(),
+        document_id=uuid.uuid4(),
+        ordinal=0,
+        body="x" * size,
+        text="x" * size,
+        occurred_at=datetime(2026, 9, 24, tzinfo=UTC),
+        app="slack",
+        kind="message",
+        provider="sample",
+        title="t",
+        location=None,
+        url=None,
+        status=None,
+        author=None,
+        acl=[],
+        anchor=None,
+    )
+    return Hit(passage=passage, score=1.0)
+
+
+def test_sources_are_the_best_ones_that_fit_the_budget() -> None:
+    hits = [hit(400), hit(300), hit(500), hit(10)]
+    assert engine.within_budget(hits, budget=800) == hits[:2]
+    # The best source always goes in, however long.
+    long = [hit(5000), hit(10)]
+    assert engine.within_budget(long, budget=800) == long[:1]

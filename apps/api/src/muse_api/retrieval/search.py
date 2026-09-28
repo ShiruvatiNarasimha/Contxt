@@ -35,6 +35,17 @@ RRF_K = 60
 DF_SAMPLE = 5000
 # Density of the match, only to order passages that matched the same words.
 TIE_WEIGHT = 0.01
+# Tickets, incidents and pull requests a passage names: "ATL-212", "INC-77", "PR #2231".
+_REFERENCE = re.compile(r"\b([A-Z][A-Z0-9]{1,9}-\d{1,6})\b|\b(?:PR|[Pp]ull request) ?#(\d{1,6})\b")
+# Things written like tickets that aren't ("UTF-8", "ISO-27001").
+_NOT_REFERENCES = {"AES", "COVID", "GPT", "ISO", "RFC", "SHA", "SOC", "TLS", "UTF"}
+# How many of the best passages are read for references, how many are followed, and
+# how many passages each may bring.
+REFERENCE_SOURCES = 8
+MAX_REFERENCES = 6
+PER_REFERENCE = 2
+# A passage found through a reference ranks just below the passage that named it.
+REFERENCE_DISCOUNT = 0.99
 _LEXEME = re.compile(r"'((?:[^']|'')+)'")
 
 
@@ -69,6 +80,9 @@ class Hit:
     similarity: float | None = None
     keyword_score: float | None = None
     relevance: float | None = None
+    # Found because another passage names it: the reference, and that passage's title.
+    reference: str | None = None
+    referenced_by: str | None = None
 
 
 @dataclass
@@ -106,6 +120,31 @@ def or_query(tsquery_text: str, *, prefix: bool) -> str | None:
     them. None when nothing is left to search."""
     terms = query_terms(tsquery_text, prefix=prefix)
     return " | ".join(terms) if terms else None
+
+
+def references(passages: Sequence[tuple[str, str]], question: str) -> list[tuple[str, int]]:
+    """The tickets and pull requests the passages ((title, text), best first) name and
+    the question doesn't, with the index of the first passage naming each. A passage's
+    own title doesn't count: that is what it is, not what it points to."""
+    asked = {r for r, _ in _references_in(question)}
+    found: dict[str, int] = {}
+    for i, (title, body) in enumerate(passages):
+        own = {r for r, _ in _references_in(title)}
+        for ref, _ in _references_in(body):
+            if ref not in asked and ref not in own and ref not in found:
+                found[ref] = i
+    return list(found.items())[:MAX_REFERENCES]
+
+
+def _references_in(text: str) -> list[tuple[str, int]]:
+    out: list[tuple[str, int]] = []
+    for m in _REFERENCE.finditer(text):
+        if m.group(1):
+            if m.group(1).split("-")[0] not in _NOT_REFERENCES:
+                out.append((m.group(1), m.start()))
+        else:
+            out.append((f"PR #{m.group(2)}", m.start()))
+    return out
 
 
 def idf(matched: int, df: int) -> float:
@@ -195,6 +234,28 @@ async def _keyword(
     return [(cid, float(r)) for cid, r in rows]
 
 
+async def _named(
+    session: AsyncSession,
+    filters: list[ColumnElement[bool]],
+    reference: str,
+    exclude: set[uuid.UUID],
+) -> list[uuid.UUID]:
+    """Passages this audience can open that name `reference`, the one titled with it
+    (the ticket itself) first."""
+    q = func.plainto_tsquery("english", reference)
+    rows = await session.execute(
+        select(Chunk.id)
+        .join(Document, Document.id == Chunk.document_id)
+        .where(*filters, Chunk.tsv.op("@@")(q), Chunk.id.not_in(exclude))
+        .order_by(
+            Document.title.icontains(reference, autoescape=True).desc(),
+            Chunk.occurred_at.desc(),
+        )
+        .limit(PER_REFERENCE)
+    )
+    return list(rows.scalars())
+
+
 async def _passages(session: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, Passage]:
     if not ids:
         return {}
@@ -239,6 +300,7 @@ async def search(
     candidates: int = 40,
     per_document: int = 1,
     prefix: bool = False,
+    follow_references: bool = False,
 ) -> SearchResult:
     """The passages that best answer `plan` and that every reader in `audience` can
     open, best first. Runs its own transaction."""
@@ -278,6 +340,23 @@ async def search(
         order = sorted(fused, key=lambda cid: -fused[cid])[:candidates]
         passages = await _passages(session, order)
 
+        # Follow the tickets and pull requests the best passages name: the passage that
+        # explains a question often shares no words with it.
+        via: dict[uuid.UUID, tuple[str, str]] = {}
+        if follow_references and order:
+            best = [cid for cid in order[:REFERENCE_SOURCES] if cid in passages]
+            named = references(
+                [(passages[cid].title, passages[cid].body) for cid in best], plan.question
+            )
+            for ref, i in named:
+                source = best[i]
+                for cid in await _named(session, filters, ref, set(fused)):
+                    fused[cid] = fused[source] * REFERENCE_DISCOUNT
+                    via[cid] = (ref, passages[source].title)
+            if via:
+                passages |= await _passages(session, list(via))
+                order = sorted(fused, key=lambda cid: -fused[cid])[: candidates + len(via)]
+
     similarity = dict(vector_hits)
     keyword_score = dict(keyword_hits)
     vector_rank = {cid: i for i, (cid, _) in enumerate(vector_hits, start=1)}
@@ -290,6 +369,8 @@ async def search(
             keyword_rank=keyword_rank.get(cid),
             similarity=similarity.get(cid),
             keyword_score=keyword_score.get(cid),
+            reference=via[cid][0] if cid in via else None,
+            referenced_by=via[cid][1] if cid in via else None,
         )
         for cid in order
         if cid in passages

@@ -51,7 +51,11 @@ from muse_api.services.workspaces import WorkspaceAccess
 
 log = structlog.get_logger(__name__)
 
-MAX_SOURCES = 8
+# Sources are assembled best first within a size budget (architecture.md §10.5): about
+# 12k tokens of English, kept as characters because it is only a bound on size, not
+# a count of anything (docs/llm.md §1: no approximate token counting).
+MAX_SOURCES = 12
+SOURCE_BUDGET_CHARS = 48_000
 HISTORY_TURNS = 4
 TITLE_LIMIT = 60
 
@@ -380,8 +384,9 @@ async def _answer(
         reranker=rt.reranker,
         limit=MAX_SOURCES,
         per_document=2,
+        follow_references=True,
     )
-    hits = result.hits
+    hits = within_budget(result.hits)
     ms = (time.perf_counter() - t) * 1000
     apps = _apps_in(hits)
     yield _step(
@@ -460,6 +465,11 @@ async def _answer(
                 "used": True,
             }
             for h in hits
+        ]
+        + [
+            _note(f"Followed {h.reference} from “{h.referenced_by}”.", "muted")
+            for h in hits
+            if h.reference
         ]
         + [_kv("Reranker", result.reranker)],
     )
@@ -603,6 +613,19 @@ def _trace(plan: planner.QueryPlan, result: SearchResult) -> dict[str, Any]:
             for h in result.hits
         ],
     }
+
+
+def within_budget(hits: list[Hit], budget: int = SOURCE_BUDGET_CHARS) -> list[Hit]:
+    """The best hits whose passages fit the budget together. The best one always does."""
+    kept: list[Hit] = []
+    used = 0
+    for hit in hits:
+        size = len(hit.passage.text)
+        if kept and used + size > budget:
+            break
+        kept.append(hit)
+        used += size
+    return kept
 
 
 async def _withheld(

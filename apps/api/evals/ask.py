@@ -172,5 +172,6 @@ async def retrieve(world: World, person: Person, question: str, k: int = 10) -> 
             reranker=world.runtime.reranker,
             limit=k,
             per_document=1,
+            follow_references=True,
         )
     return [world.documents[h.passage.document_id] for h in result.hits]

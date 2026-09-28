@@ -6,7 +6,7 @@ import uuid
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from muse_api.retrieval.search import idf, or_query, query_terms, rrf
+from muse_api.retrieval.search import idf, or_query, query_terms, references, rrf
 from muse_api.runtime import Runtime
 from tests.halcyon import Halcyon, connect, join, run_sync
 
@@ -151,3 +151,22 @@ def test_each_distinct_word_is_its_own_term() -> None:
     assert query_terms("'atla' & 'slip' & 'atla'", prefix=False) == ["'atla'", "'slip'"]
     assert query_terms("'atla' & 'sl'", prefix=True) == ["'atla'", "'sl':*"]
     assert query_terms("", prefix=True) == []
+
+
+def test_references_are_the_tickets_and_prs_passages_name() -> None:
+    passages = [
+        ("Launch sync · transcript 14:32", "Priya walked through ATL-212. See PR #2226 (UTF-8)."),
+        ("ATL-219 · Second load test", "Blocked by ATL-219 and SUP-481; pull request #2231."),
+    ]
+    assert references(passages, "Why did Atlas slip?") == [
+        ("ATL-212", 0),
+        ("PR #2226", 0),
+        ("SUP-481", 1),
+        ("PR #2231", 1),
+    ]
+    # What the question names is already searched for; a passage's own title is itself.
+    assert references(passages, "What is ATL-212 about?") == [
+        ("PR #2226", 0),
+        ("SUP-481", 1),
+        ("PR #2231", 1),
+    ]
