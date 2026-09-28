@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -62,6 +62,23 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     openai_embed_model: str = "text-embedding-3-small"
 
+    # ── Language model (docs/llm.md) ──────────────────────────────────────────
+    # Answers are written by Claude when a key is set (MUSE_ANTHROPIC_API_KEY, or
+    # the SDK's own ANTHROPIC_API_KEY). Without one, Luno still answers: it shows
+    # the most relevant passages, cited, instead of writing prose.
+    anthropic_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("MUSE_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"),
+    )
+    llm_answer_model: str = "claude-opus-5"
+    llm_answer_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
+    llm_answer_max_tokens: int = 16000
+    # Server-side fallback when the model declines (refusal): re-run on the model
+    # Anthropic recommends for that category, inside the same call.
+    llm_fallbacks: bool = True
+    # Per-workspace spend cap for answers, in US dollars per day (0 = no cap).
+    llm_daily_budget_usd: float = 25.0
+
     # ── Email ─────────────────────────────────────────────────────────────────
     # outbox: write .eml files to `mail_outbox_dir` (development). smtp / resend: send.
     mail_transport: Literal["outbox", "smtp", "resend"] = "outbox"
@@ -73,6 +90,10 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.env == "production"
+
+    @property
+    def llm_configured(self) -> bool:
+        return self.anthropic_api_key is not None
 
     @property
     def workos_configured(self) -> bool:

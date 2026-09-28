@@ -39,6 +39,10 @@ class EmbeddingRateLimited(EmbeddingError):
 
 class Embedder(Protocol):
     model: str
+    # Cosine similarity below which a passage found by meaning alone isn't relevant.
+    # None: similarity says nothing about relevance (the hashing embedder), so
+    # vector search only reorders passages that also match by keyword.
+    min_similarity: float | None
     # How many texts one request may carry.
     batch_size: int
 
@@ -55,6 +59,7 @@ def _normalize(vector: list[float]) -> list[float]:
 
 class HashingEmbedder:
     model = f"hashing-v1-{EMBEDDING_DIMENSIONS}"
+    min_similarity: float | None = None
     batch_size = 256
 
     async def embed(self, texts: list[str], input_type: InputType) -> list[list[float]]:
@@ -83,6 +88,8 @@ def _retry_after(response: httpx.Response) -> float:
 
 class VoyageEmbedder:
     batch_size = 128
+    # Starting point for voyage-3.5 at 1024 dimensions; tune with the retrieval eval.
+    min_similarity: float | None = 0.35
 
     def __init__(self, api_key: str, model: str, http: httpx.AsyncClient) -> None:
         self.model = model
@@ -116,6 +123,8 @@ class VoyageEmbedder:
 
 class OpenAIEmbedder:
     batch_size = 256
+    # Starting point for text-embedding-3-small; tune with the retrieval eval.
+    min_similarity: float | None = 0.3
 
     def __init__(self, api_key: str, model: str, http: httpx.AsyncClient) -> None:
         self.model = f"{model}@{EMBEDDING_DIMENSIONS}"

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engin
 
 from muse_api.config import Settings
 from muse_api.db import get_session
+from muse_api.llm.fake import FakeLLM
 from muse_api.main import create_app
 from muse_api.runtime import Runtime, create_runtime
 from muse_api.worker import app as job_app
@@ -117,16 +118,27 @@ def jobs() -> Iterator[InMemoryConnector]:
 
 
 @pytest.fixture
-async def client(
-    settings: Settings, session: AsyncSession, jobs: InMemoryConnector
-) -> AsyncIterator[AsyncClient]:
-    app = build_app(settings, session)
+def app(settings: Settings, session: AsyncSession) -> FastAPI:
+    return build_app(settings, session)
+
+
+@pytest.fixture
+async def client(app: FastAPI, jobs: InMemoryConnector) -> AsyncIterator[AsyncClient]:
     # Run the real lifespan (startup and shutdown), not a stand-in.
     async with (
         app.router.lifespan_context(app),
         AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
     ):
         yield client
+
+
+@pytest.fixture
+def llm(app: FastAPI, client: AsyncClient) -> FakeLLM:
+    """The language model the running app answers with: a fake (tests never call a
+    real model). Inspect `llm.requests` for exactly what reached it."""
+    fake = FakeLLM()
+    app.state.runtime.llm = fake
+    return fake
 
 
 @pytest.fixture

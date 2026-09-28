@@ -16,15 +16,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from muse_api import tenancy
 from muse_api.config import Settings
 from muse_api.db import create_engine
+from muse_api.llm.fake import FakeLLM
 from muse_api.models import TENANT_TABLES, Base, Secret
 from muse_api.runtime import Runtime
 from muse_api.services import sync
 from tests.factories import create_workspace, sign_in
 
+# Workspace → the person who asked in it (private tables are visible only to them).
+owners: dict[uuid.UUID, uuid.UUID] = {}
+PRIVATE = {"conversations", "answers", "answer_sources", "answer_feedback"}
+
 
 @pytest.fixture
 async def two_workspaces(
-    client: AsyncClient, session: AsyncSession, runtime: Runtime
+    client: AsyncClient, session: AsyncSession, runtime: Runtime, llm: FakeLLM
 ) -> tuple[uuid.UUID, uuid.UUID]:
     """Two sample workspaces with rows in every tenant table, made by the real code
     paths: seeding, invitations, connecting, syncing, storing a secret."""
@@ -47,6 +52,19 @@ async def two_workspaces(
         tenancy.bind(session, workspace_id=workspace_id, user_id=None)
         streams = await sync.start(session, runtime, workspace_id, connection_id)
         await sync.page(session, runtime, workspace_id, connection_id, streams[0])
+        # A question, its answer and sources, feedback and a usage event.
+        asked = await client.post(
+            f"/v1/workspaces/{slug}/ask", json={"question": "Pellam SSO"}, headers=who.headers
+        )
+        assert asked.status_code == 200, asked.text
+        answer_id = asked.text.split('"answerId":"')[1].split('"')[0]
+        rated = await client.put(
+            f"/v1/workspaces/{slug}/answers/{answer_id}/feedback",
+            json={"rating": "up"},
+            headers=who.headers,
+        )
+        assert rated.status_code == 200, rated.text
+        owners[workspace_id] = uuid.UUID(who.user_id)
         envelope = await runtime.encryptor.encrypt(b"{}", workspace_id=workspace_id)
         async with session.begin():
             session.add(
@@ -86,10 +104,11 @@ async def test_a_workspace_never_reads_another_workspaces_rows(
 ) -> None:
     alpha, beta = two_workspaces
 
-    tenancy.bind(session, workspace_id=beta, user_id=None)
+    asker = owners[beta] if table in PRIVATE else None
+    tenancy.bind(session, workspace_id=beta, user_id=asker)
     assert await count(session, table, beta) > 0, f"seed rows in {table} for this test"
 
-    tenancy.bind(session, workspace_id=alpha, user_id=None)
+    tenancy.bind(session, workspace_id=alpha, user_id=owners[alpha])
     assert await count(session, table, beta) == 0
 
     tenancy.bind(session, workspace_id=None, user_id=None)

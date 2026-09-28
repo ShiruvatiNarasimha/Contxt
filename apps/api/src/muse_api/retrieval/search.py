@@ -226,6 +226,13 @@ async def search(
         )
         timings["keyword_ms"] = (time.perf_counter() - t) * 1000
 
+        if embedder.min_similarity is None:
+            # Similarity can't tell relevant from not: meaning only reorders passages
+            # that also match by keyword.
+            matched = {cid for cid, _ in keyword_hits}
+            vector_hits = [(cid, sim) for cid, sim in vector_hits if cid in matched]
+        else:
+            vector_hits = [(cid, sim) for cid, sim in vector_hits if sim >= embedder.min_similarity]
         fused = rrf([cid for cid, _ in vector_hits], [cid for cid, _ in keyword_hits])
         order = sorted(fused, key=lambda cid: -fused[cid])[:candidates]
         passages = await _passages(session, order)
@@ -256,6 +263,8 @@ async def search(
         for r in ranked:
             hit = hits[r.index]
             if r.relevance is not None:
+                if reranker.min_relevance is not None and r.relevance < reranker.min_relevance:
+                    continue
                 hit.relevance = r.relevance
                 hit.score = r.relevance
             reordered.append(hit)

@@ -1,6 +1,75 @@
 {
   "components": {
     "schemas": {
+      "AccessCheckOut": {
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "string"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
+          "open": {
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Open",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "app",
+          "open"
+        ],
+        "title": "AccessCheckOut",
+        "type": "object"
+      },
+      "AccessOut": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/AccessCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/ExcludedOut"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "readers": {
+            "items": {
+              "$ref": "#/components/schemas/ReaderOut"
+            },
+            "title": "Readers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "readers",
+          "checks",
+          "excluded"
+        ],
+        "title": "AccessOut",
+        "type": "object"
+      },
       "ActivityOut": {
         "properties": {
           "action": {
@@ -40,6 +109,295 @@
           "detail"
         ],
         "title": "ActivityOut",
+        "type": "object"
+      },
+      "AnswerDoneOut": {
+        "properties": {
+          "abstained": {
+            "title": "Abstained",
+            "type": "boolean"
+          },
+          "access": {
+            "$ref": "#/components/schemas/AccessOut"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "workedMs": {
+            "title": "Workedms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "abstained",
+          "workedMs",
+          "summary",
+          "access"
+        ],
+        "title": "AnswerDoneOut",
+        "type": "object"
+      },
+      "AnswerMetaOut": {
+        "properties": {
+          "answerId": {
+            "title": "Answerid",
+            "type": "string"
+          },
+          "asker": {
+            "$ref": "#/components/schemas/ReaderOut"
+          },
+          "audience": {
+            "title": "Audience",
+            "type": "string"
+          },
+          "audienceLabel": {
+            "title": "Audiencelabel",
+            "type": "string"
+          },
+          "conversationId": {
+            "title": "Conversationid",
+            "type": "string"
+          },
+          "preview": {
+            "title": "Preview",
+            "type": "boolean"
+          },
+          "readers": {
+            "items": {
+              "$ref": "#/components/schemas/ReaderOut"
+            },
+            "title": "Readers",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "audience",
+          "audienceLabel",
+          "asker",
+          "readers",
+          "preview",
+          "conversationId",
+          "answerId"
+        ],
+        "title": "AnswerMetaOut",
+        "type": "object"
+      },
+      "AnswerViewOut": {
+        "description": "An answer as the Ask screen shows it — what streamed, stored.",
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockOut"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "done": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerDoneOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "followups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Followups",
+            "type": "array"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerMetaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCardOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StageState"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepState"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "title": "AnswerViewOut",
+        "type": "object"
+      },
+      "AskIn": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "default": "dm",
+            "maxLength": 80,
+            "title": "Audience",
+            "type": "string"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "preview_as": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview As"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AskIn",
+        "type": "object"
+      },
+      "AudienceList": {
+        "properties": {
+          "audiences": {
+            "items": {
+              "$ref": "#/components/schemas/AudienceOut"
+            },
+            "title": "Audiences",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonOut"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "audiences",
+          "people"
+        ],
+        "title": "AudienceList",
+        "type": "object"
+      },
+      "AudienceOut": {
+        "properties": {
+          "external": {
+            "title": "External",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "dm",
+              "channel"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "members": {
+            "title": "Members",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "members",
+          "external"
+        ],
+        "title": "AudienceOut",
         "type": "object"
       },
       "AuthConfig": {
@@ -85,6 +443,54 @@
           "url"
         ],
         "title": "AuthorizationURL",
+        "type": "object"
+      },
+      "BlockOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "p",
+              "li"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TextRun"
+                },
+                {
+                  "$ref": "#/components/schemas/StrongRun"
+                },
+                {
+                  "$ref": "#/components/schemas/CiteRun"
+                }
+              ]
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "runs"
+        ],
+        "title": "BlockOut",
+        "type": "object"
+      },
+      "CiteRun": {
+        "properties": {
+          "cite": {
+            "title": "Cite",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cite"
+        ],
+        "title": "CiteRun",
         "type": "object"
       },
       "ConnectRequest": {
@@ -310,6 +716,142 @@
         "title": "ConnectionUpdate",
         "type": "object"
       },
+      "ConversationList": {
+        "properties": {
+          "conversations": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationSummaryOut"
+            },
+            "title": "Conversations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "conversations"
+        ],
+        "title": "ConversationList",
+        "type": "object"
+      },
+      "ConversationOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnOut"
+            },
+            "title": "Turns",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at",
+          "turns"
+        ],
+        "title": "ConversationOut",
+        "type": "object"
+      },
+      "ConversationSummaryOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at",
+          "questions"
+        ],
+        "title": "ConversationSummaryOut",
+        "type": "object"
+      },
+      "CountItem": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "n"
+        ],
+        "title": "CountItem",
+        "type": "object"
+      },
+      "CountLine": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CountItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "const": "count",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "items",
+          "result"
+        ],
+        "title": "CountLine",
+        "type": "object"
+      },
       "DevSignIn": {
         "additionalProperties": false,
         "properties": {
@@ -331,6 +873,29 @@
           "name"
         ],
         "title": "DevSignIn",
+        "type": "object"
+      },
+      "ExcludedOut": {
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "app",
+          "why"
+        ],
+        "title": "ExcludedOut",
         "type": "object"
       },
       "ExclusionIn": {
@@ -446,6 +1011,65 @@
           "created_at"
         ],
         "title": "ExclusionOut",
+        "type": "object"
+      },
+      "FeedbackIn": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rating": {
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Rating",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "title": "FeedbackIn",
+        "type": "object"
+      },
+      "FeedbackOut": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rating": {
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Rating",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rating",
+          "note"
+        ],
+        "title": "FeedbackOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -576,6 +1200,30 @@
           "emails_sent"
         ],
         "title": "InviteOut",
+        "type": "object"
+      },
+      "KvLine": {
+        "properties": {
+          "k": {
+            "title": "K",
+            "type": "string"
+          },
+          "kind": {
+            "const": "kv",
+            "title": "Kind",
+            "type": "string"
+          },
+          "v": {
+            "title": "V",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "k",
+          "v"
+        ],
+        "title": "KvLine",
         "type": "object"
       },
       "MeOut": {
@@ -725,6 +1373,101 @@
         "title": "MemberStatus",
         "type": "string"
       },
+      "NoteLine": {
+        "properties": {
+          "kind": {
+            "const": "note",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "tone": {
+            "anyOf": [
+              {
+                "enum": [
+                  "muted",
+                  "signal",
+                  "ok"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "NoteLine",
+        "type": "object"
+      },
+      "PersonOut": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "initials": {
+            "title": "Initials",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "tone": {
+            "enum": [
+              "sand",
+              "sage",
+              "rose",
+              "slate",
+              "wheat"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "company",
+          "initials",
+          "tone"
+        ],
+        "title": "PersonOut",
+        "type": "object"
+      },
       "ProfileUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -739,6 +1482,86 @@
           "name"
         ],
         "title": "ProfileUpdate",
+        "type": "object"
+      },
+      "ReaderOut": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "initials": {
+            "title": "Initials",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tone": {
+            "enum": [
+              "sand",
+              "sage",
+              "rose",
+              "slate",
+              "wheat"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "initials",
+          "tone"
+        ],
+        "title": "ReaderOut",
+        "type": "object"
+      },
+      "ScoreLine": {
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "string"
+          },
+          "kind": {
+            "const": "score",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "used": {
+            "title": "Used",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "app",
+          "score",
+          "used"
+        ],
+        "title": "ScoreLine",
         "type": "object"
       },
       "SearchHitOut": {
@@ -915,6 +1738,210 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "SourceCardOut": {
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "string"
+          },
+          "audience": {
+            "title": "Audience",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "n",
+          "id",
+          "app",
+          "title",
+          "location",
+          "date",
+          "author",
+          "quote",
+          "url",
+          "audience"
+        ],
+        "title": "SourceCardOut",
+        "type": "object"
+      },
+      "StageOut": {
+        "properties": {
+          "key": {
+            "enum": [
+              "understand",
+              "access",
+              "search",
+              "rank",
+              "write",
+              "act"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "count": "#/components/schemas/CountLine",
+                  "kv": "#/components/schemas/KvLine",
+                  "note": "#/components/schemas/NoteLine",
+                  "score": "#/components/schemas/ScoreLine"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/KvLine"
+                },
+                {
+                  "$ref": "#/components/schemas/CountLine"
+                },
+                {
+                  "$ref": "#/components/schemas/ScoreLine"
+                },
+                {
+                  "$ref": "#/components/schemas/NoteLine"
+                }
+              ]
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "ms": {
+            "title": "Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "ms",
+          "lines"
+        ],
+        "title": "StageOut",
+        "type": "object"
+      },
+      "StageState": {
+        "properties": {
+          "stage": {
+            "$ref": "#/components/schemas/StageOut"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "status"
+        ],
+        "title": "StageState",
+        "type": "object"
+      },
+      "StepOut": {
+        "properties": {
+          "apps": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apps"
+          },
+          "done": {
+            "title": "Done",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "ms": {
+            "title": "Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "done",
+          "ms"
+        ],
+        "title": "StepOut",
+        "type": "object"
+      },
+      "StepState": {
+        "properties": {
+          "status": {
+            "enum": [
+              "active",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "$ref": "#/components/schemas/StepOut"
+          }
+        },
+        "required": [
+          "step",
+          "status"
+        ],
+        "title": "StepState",
+        "type": "object"
+      },
       "StreamExclusion": {
         "additionalProperties": false,
         "properties": {
@@ -1072,6 +2099,99 @@
           "streams"
         ],
         "title": "StreamPreviewList",
+        "type": "object"
+      },
+      "StrongRun": {
+        "properties": {
+          "strong": {
+            "title": "Strong",
+            "type": "string"
+          }
+        },
+        "required": [
+          "strong"
+        ],
+        "title": "StrongRun",
+        "type": "object"
+      },
+      "TextRun": {
+        "properties": {
+          "t": {
+            "title": "T",
+            "type": "string"
+          }
+        },
+        "required": [
+          "t"
+        ],
+        "title": "TextRun",
+        "type": "object"
+      },
+      "TurnOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "enum": [
+                  "up",
+                  "down"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "streaming",
+              "done",
+              "stopped",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerViewOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "created_at",
+          "status",
+          "view",
+          "hidden"
+        ],
+        "title": "TurnOut",
         "type": "object"
       },
       "UserOut": {
@@ -2021,6 +3141,188 @@
         ]
       }
     },
+    "/v1/workspaces/{slug}/answers/{answer_id}/feedback": {
+      "put": {
+        "operationId": "rate_answer_v1_workspaces__slug__answers__answer_id__feedback_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Answer Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 48,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rate Answer",
+        "tags": [
+          "answers"
+        ]
+      }
+    },
+    "/v1/workspaces/{slug}/ask": {
+      "post": {
+        "description": "Ask Luno. The answer streams as server-sent events, drawn only from what every\nreader can open, with citations. Validation problems are ordinary JSON errors,\nbefore the stream starts; problems while answering are `error` events.",
+        "operationId": "ask_v1_workspaces__slug__ask_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 48,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "text/event-stream of answer events: meta, step, stage, sources, block, delta, done, error (see AnswerViewOut for their shapes)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ask",
+        "tags": [
+          "answers"
+        ]
+      }
+    },
+    "/v1/workspaces/{slug}/audiences": {
+      "get": {
+        "description": "Who an answer can be for: just you, or a channel you're in (every source must\nthen be open to all of its members). Admins also get people to preview as.",
+        "operationId": "list_audiences_v1_workspaces__slug__audiences_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 48,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Audiences",
+        "tags": [
+          "answers"
+        ]
+      }
+    },
     "/v1/workspaces/{slug}/connections": {
       "get": {
         "operationId": "list_connections_v1_workspaces__slug__connections_get",
@@ -2515,6 +3817,167 @@
         "summary": "Resync",
         "tags": [
           "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{slug}/conversations": {
+      "get": {
+        "operationId": "list_conversations_v1_workspaces__slug__conversations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 48,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Conversations",
+        "tags": [
+          "answers"
+        ]
+      }
+    },
+    "/v1/workspaces/{slug}/conversations/{conversation_id}": {
+      "delete": {
+        "operationId": "delete_conversation_v1_workspaces__slug__conversations__conversation_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 48,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Conversation",
+        "tags": [
+          "answers"
+        ]
+      },
+      "get": {
+        "operationId": "get_conversation_v1_workspaces__slug__conversations__conversation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 48,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Conversation",
+        "tags": [
+          "answers"
         ]
       }
     },

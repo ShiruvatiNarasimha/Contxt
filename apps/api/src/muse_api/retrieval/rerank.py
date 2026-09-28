@@ -27,6 +27,8 @@ class Ranked:
 
 class Reranker(Protocol):
     name: str
+    # Relevance below which a passage doesn't answer the question (None: no scores).
+    min_relevance: float | None
 
     async def rerank(self, query: str, passages: Sequence[str], top_k: int) -> list[Ranked]: ...
 
@@ -35,12 +37,16 @@ class KeepOrder:
     """No hosted reranker: keep the fused order."""
 
     name = "none"
+    min_relevance: float | None = None
 
     async def rerank(self, query: str, passages: Sequence[str], top_k: int) -> list[Ranked]:
         return [Ranked(i, None) for i in range(min(top_k, len(passages)))]
 
 
 class VoyageReranker:
+    # Starting point for rerank-2.5; tune with the retrieval eval.
+    min_relevance: float | None = 0.15
+
     def __init__(self, api_key: str, model: str, http: httpx.AsyncClient) -> None:
         self.name = model
         self._key = api_key

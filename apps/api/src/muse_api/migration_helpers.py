@@ -77,3 +77,17 @@ def disable_tenant_rls(table: str) -> None:
 def append_only(table: str) -> None:
     """The runtime role may add and read rows, never change or remove them."""
     op.execute(f"REVOKE UPDATE, DELETE ON {table} FROM {APP_ROLE}")
+
+
+def owner_only(table: str, column: str = "user_id") -> None:
+    """On top of tenant isolation, rows are visible and writable only to the person
+    they belong to (`app.user_id`). RESTRICTIVE: it narrows every other policy."""
+    op.execute(
+        f"CREATE POLICY owner_only ON {table} AS RESTRICTIVE "
+        f"USING ({column} = {_CURRENT_USER}) "
+        f"WITH CHECK ({column} = {_CURRENT_USER})"
+    )
+
+
+def drop_owner_only(table: str) -> None:
+    op.execute(f"DROP POLICY IF EXISTS owner_only ON {table}")

@@ -210,6 +210,66 @@ export interface paths {
     patch: operations["update_workspace_v1_workspaces__slug__patch"]
     trace?: never
   }
+  "/v1/workspaces/{slug}/answers/{answer_id}/feedback": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Rate Answer */
+    put: operations["rate_answer_v1_workspaces__slug__answers__answer_id__feedback_put"]
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/workspaces/{slug}/ask": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Ask
+     * @description Ask Luno. The answer streams as server-sent events, drawn only from what every
+     *     reader can open, with citations. Validation problems are ordinary JSON errors,
+     *     before the stream starts; problems while answering are `error` events.
+     */
+    post: operations["ask_v1_workspaces__slug__ask_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/workspaces/{slug}/audiences": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Audiences
+     * @description Who an answer can be for: just you, or a channel you're in (every source must
+     *     then be open to all of its members). Admins also get people to preview as.
+     */
+    get: operations["list_audiences_v1_workspaces__slug__audiences_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/v1/workspaces/{slug}/connections": {
     parameters: {
       query?: never
@@ -309,6 +369,41 @@ export interface paths {
     /** Resync */
     post: operations["resync_v1_workspaces__slug__connections__provider__sync_post"]
     delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/workspaces/{slug}/conversations": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List Conversations */
+    get: operations["list_conversations_v1_workspaces__slug__conversations_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/workspaces/{slug}/conversations/{conversation_id}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Conversation */
+    get: operations["get_conversation_v1_workspaces__slug__conversations__conversation_id__get"]
+    put?: never
+    post?: never
+    /** Delete Conversation */
+    delete: operations["delete_conversation_v1_workspaces__slug__conversations__conversation_id__delete"]
     options?: never
     head?: never
     patch?: never
@@ -446,6 +541,26 @@ export interface paths {
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    /** AccessCheckOut */
+    AccessCheckOut: {
+      /** App */
+      app: string
+      /** N */
+      n?: number | null
+      /** Open */
+      open: boolean[]
+      /** Title */
+      title: string
+    }
+    /** AccessOut */
+    AccessOut: {
+      /** Checks */
+      checks: components["schemas"]["AccessCheckOut"][]
+      /** Excluded */
+      excluded: components["schemas"]["ExcludedOut"][]
+      /** Readers */
+      readers: components["schemas"]["ReaderOut"][]
+    }
     /** ActivityOut */
     ActivityOut: {
       /** Action */
@@ -461,6 +576,95 @@ export interface components {
       detail: string | null
       /** Target */
       target: string
+    }
+    /** AnswerDoneOut */
+    AnswerDoneOut: {
+      /** Abstained */
+      abstained: boolean
+      access: components["schemas"]["AccessOut"]
+      /** Missing */
+      missing?: string[] | null
+      /** Note */
+      note?: string | null
+      /** Summary */
+      summary: string
+      /** Workedms */
+      workedMs: number
+    }
+    /** AnswerMetaOut */
+    AnswerMetaOut: {
+      /** Answerid */
+      answerId: string
+      asker: components["schemas"]["ReaderOut"]
+      /** Audience */
+      audience: string
+      /** Audiencelabel */
+      audienceLabel: string
+      /** Conversationid */
+      conversationId: string
+      /** Preview */
+      preview: boolean
+      /** Readers */
+      readers: components["schemas"]["ReaderOut"][]
+      /** Title */
+      title: string
+    }
+    /**
+     * AnswerViewOut
+     * @description An answer as the Ask screen shows it — what streamed, stored.
+     */
+    AnswerViewOut: {
+      /** Blocks */
+      blocks?: components["schemas"]["BlockOut"][]
+      done?: components["schemas"]["AnswerDoneOut"] | null
+      /** Error */
+      error?: string | null
+      /** Followups */
+      followups?: string[]
+      meta?: components["schemas"]["AnswerMetaOut"] | null
+      /** Sources */
+      sources?: components["schemas"]["SourceCardOut"][]
+      /** Stages */
+      stages?: (components["schemas"]["StageState"] | null)[]
+      /** Steps */
+      steps?: components["schemas"]["StepState"][]
+    }
+    /** AskIn */
+    AskIn: {
+      /**
+       * Audience
+       * @default dm
+       */
+      audience: string
+      /** Conversation Id */
+      conversation_id?: string | null
+      /** Preview As */
+      preview_as?: string | null
+      /** Question */
+      question: string
+    }
+    /** AudienceList */
+    AudienceList: {
+      /** Audiences */
+      audiences: components["schemas"]["AudienceOut"][]
+      /** People */
+      people: components["schemas"]["PersonOut"][]
+    }
+    /** AudienceOut */
+    AudienceOut: {
+      /** External */
+      external: number
+      /** Id */
+      id: string
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "dm" | "channel"
+      /** Label */
+      label: string
+      /** Members */
+      members: number
     }
     /**
      * AuthConfig
@@ -479,6 +683,25 @@ export interface components {
     AuthorizationURL: {
       /** Url */
       url: string
+    }
+    /** BlockOut */
+    BlockOut: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "p" | "li"
+      /** Runs */
+      runs: (
+        | components["schemas"]["TextRun"]
+        | components["schemas"]["StrongRun"]
+        | components["schemas"]["CiteRun"]
+      )[]
+    }
+    /** CiteRun */
+    CiteRun: {
+      /** Cite */
+      cite: number
     }
     /** ConnectRequest */
     ConnectRequest: {
@@ -549,6 +772,74 @@ export interface components {
       /** Paused */
       paused: boolean
     }
+    /** ConversationList */
+    ConversationList: {
+      /** Conversations */
+      conversations: components["schemas"]["ConversationSummaryOut"][]
+    }
+    /** ConversationOut */
+    ConversationOut: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Title */
+      title: string
+      /** Turns */
+      turns: components["schemas"]["TurnOut"][]
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string
+    }
+    /** ConversationSummaryOut */
+    ConversationSummaryOut: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Questions */
+      questions: number
+      /** Title */
+      title: string
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string
+    }
+    /** CountItem */
+    CountItem: {
+      /** Label */
+      label: string
+      /** N */
+      n: number
+    }
+    /** CountLine */
+    CountLine: {
+      /** Items */
+      items: components["schemas"]["CountItem"][]
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "count"
+      /** Result */
+      result: string
+    }
     /** DevSignIn */
     DevSignIn: {
       /**
@@ -558,6 +849,15 @@ export interface components {
       email: string
       /** Name */
       name: string
+    }
+    /** ExcludedOut */
+    ExcludedOut: {
+      /** App */
+      app: string
+      /** Title */
+      title: string
+      /** Why */
+      why: string
     }
     /** ExclusionIn */
     ExclusionIn: {
@@ -600,6 +900,26 @@ export interface components {
       label: string
       /** Provider */
       provider: string
+    }
+    /** FeedbackIn */
+    FeedbackIn: {
+      /** Note */
+      note?: string | null
+      /**
+       * Rating
+       * @enum {string}
+       */
+      rating: "up" | "down"
+    }
+    /** FeedbackOut */
+    FeedbackOut: {
+      /** Note */
+      note: string | null
+      /**
+       * Rating
+       * @enum {string}
+       */
+      rating: "up" | "down"
     }
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -653,6 +973,18 @@ export interface components {
       emails_sent: number
       /** Invited */
       invited: components["schemas"]["InvitationOut"][]
+    }
+    /** KvLine */
+    KvLine: {
+      /** K */
+      k: string
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "kv"
+      /** V */
+      v: string
     }
     /** MeOut */
     MeOut: {
@@ -708,10 +1040,75 @@ export interface components {
      * @enum {string}
      */
     MemberStatus: "active" | "invited" | "removed"
+    /** NoteLine */
+    NoteLine: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "note"
+      /** Text */
+      text: string
+      /** Tone */
+      tone?: ("muted" | "signal" | "ok") | null
+    }
+    /** PersonOut */
+    PersonOut: {
+      /** Company */
+      company: string | null
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Initials */
+      initials: string
+      /** Name */
+      name: string
+      /** Title */
+      title: string | null
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "sand" | "sage" | "rose" | "slate" | "wheat"
+    }
     /** ProfileUpdate */
     ProfileUpdate: {
       /** Name */
       name: string
+    }
+    /** ReaderOut */
+    ReaderOut: {
+      /** Company */
+      company?: string | null
+      /** Id */
+      id: string
+      /** Initials */
+      initials: string
+      /** Name */
+      name: string
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "sand" | "sage" | "rose" | "slate" | "wheat"
+    }
+    /** ScoreLine */
+    ScoreLine: {
+      /** App */
+      app: string
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "score"
+      /** Label */
+      label: string
+      /** Score */
+      score: number
+      /** Used */
+      used: boolean
     }
     /** SearchHitOut */
     SearchHitOut: {
@@ -778,6 +1175,77 @@ export interface components {
       token: string
       user: components["schemas"]["UserOut"]
     }
+    /** SourceCardOut */
+    SourceCardOut: {
+      /** App */
+      app: string
+      /** Audience */
+      audience: string
+      /** Author */
+      author: string
+      /** Date */
+      date: string
+      /** Id */
+      id: string
+      /** Location */
+      location: string
+      /** N */
+      n: number
+      /** Quote */
+      quote: string
+      /** Status */
+      status?: string | null
+      /** Title */
+      title: string
+      /** Url */
+      url: string
+    }
+    /** StageOut */
+    StageOut: {
+      /**
+       * Key
+       * @enum {string}
+       */
+      key: "understand" | "access" | "search" | "rank" | "write" | "act"
+      /** Lines */
+      lines: (
+        | components["schemas"]["KvLine"]
+        | components["schemas"]["CountLine"]
+        | components["schemas"]["ScoreLine"]
+        | components["schemas"]["NoteLine"]
+      )[]
+      /** Ms */
+      ms: number
+    }
+    /** StageState */
+    StageState: {
+      stage: components["schemas"]["StageOut"]
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "active" | "done"
+    }
+    /** StepOut */
+    StepOut: {
+      /** Apps */
+      apps?: string[] | null
+      /** Done */
+      done: string
+      /** Label */
+      label: string
+      /** Ms */
+      ms: number
+    }
+    /** StepState */
+    StepState: {
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "active" | "done"
+      step: components["schemas"]["StepOut"]
+    }
     /** StreamExclusion */
     StreamExclusion: {
       /** Excluded */
@@ -826,6 +1294,41 @@ export interface components {
     StreamPreviewList: {
       /** Streams */
       streams: components["schemas"]["StreamPreview"][]
+    }
+    /** StrongRun */
+    StrongRun: {
+      /** Strong */
+      strong: string
+    }
+    /** TextRun */
+    TextRun: {
+      /** T */
+      t: string
+    }
+    /** TurnOut */
+    TurnOut: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /** Feedback */
+      feedback?: ("up" | "down") | null
+      /** Hidden */
+      hidden: boolean
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Question */
+      question: string
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "streaming" | "done" | "stopped" | "error"
+      view: components["schemas"]["AnswerViewOut"] | null
     }
     /** UserOut */
     UserOut: {
@@ -1348,6 +1851,108 @@ export interface operations {
       }
     }
   }
+  rate_answer_v1_workspaces__slug__answers__answer_id__feedback_put: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        answer_id: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FeedbackIn"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["FeedbackOut"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  ask_v1_workspaces__slug__ask_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AskIn"]
+      }
+    }
+    responses: {
+      /** @description text/event-stream of answer events: meta, step, stage, sources, block, delta, done, error (see AnswerViewOut for their shapes). */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "text/event-stream": string
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  list_audiences_v1_workspaces__slug__audiences_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AudienceList"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
   list_connections_v1_workspaces__slug__connections_get: {
     parameters: {
       query?: never
@@ -1603,6 +2208,99 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["ConnectionOut"]
         }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  list_conversations_v1_workspaces__slug__conversations_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationList"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  get_conversation_v1_workspaces__slug__conversations__conversation_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversation_id: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationOut"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  delete_conversation_v1_workspaces__slug__conversations__conversation_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversation_id: string
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
       }
       /** @description Validation Error */
       422: {

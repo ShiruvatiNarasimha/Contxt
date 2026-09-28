@@ -19,6 +19,15 @@ from muse_api.models.connection import (
     SyncStatus,
 )
 from muse_api.models.content import EMBEDDING_DIMENSIONS, Chunk, Document, DocumentKind
+from muse_api.models.conversation import (
+    Answer,
+    AnswerFeedback,
+    AnswerSource,
+    AnswerStatus,
+    Conversation,
+    FeedbackRating,
+    UsageEvent,
+)
 from muse_api.models.user import AuthSession, User
 from muse_api.models.waitlist import WaitlistEntry
 from muse_api.models.workspace import (
@@ -34,6 +43,10 @@ __all__ = [
     "EMBEDDING_DIMENSIONS",
     "TENANT_TABLES",
     "ActorType",
+    "Answer",
+    "AnswerFeedback",
+    "AnswerSource",
+    "AnswerStatus",
     "AuditCategory",
     "AuditEvent",
     "AuthSession",
@@ -42,10 +55,12 @@ __all__ = [
     "Connection",
     "ConnectionMode",
     "ConnectionStatus",
+    "Conversation",
     "Document",
     "DocumentKind",
     "Exclusion",
     "ExclusionKind",
+    "FeedbackRating",
     "Identity",
     "Invitation",
     "MemberRole",
@@ -59,6 +74,7 @@ __all__ = [
     "Secret",
     "SyncState",
     "SyncStatus",
+    "UsageEvent",
     "User",
     "WaitlistEntry",
     "Workspace",

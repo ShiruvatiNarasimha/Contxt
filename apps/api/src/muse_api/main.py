@@ -9,6 +9,7 @@ from muse_api.jobs import context as job_context
 from muse_api.log import configure_logging
 from muse_api.middleware import RequestContextMiddleware
 from muse_api.routers import (
+    answers,
     auth,
     connections,
     health,
@@ -68,4 +69,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(members.router)
     app.include_router(connections.router)
     app.include_router(search.router)
+    app.include_router(answers.router)
     return app
