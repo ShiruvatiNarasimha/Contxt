@@ -42,4 +42,3 @@ Copy `apps/api/.env.example` → `apps/api/.env` and `apps/web/.env.example` →
 | [docs/operations.md](docs/operations.md) | Environments, delivery, infrastructure, observability, runbooks |
 | [docs/research/contxt-teardown.md](docs/research/contxt-teardown.md) | Product teardown and the ranked feature list |
 
-Working with Claude Code: start at [docs/PLAN.md § How to work through this plan](docs/PLAN.md#part-1--how-to-work-through-this-plan).
