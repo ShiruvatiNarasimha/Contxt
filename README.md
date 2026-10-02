@@ -39,5 +39,4 @@ Copy `apps/api/.env.example` → `apps/api/.env` and `apps/web/.env.example` →
 | [docs/llm.md](docs/llm.md) | Model routing, request shapes, citations, extraction, agent, cost, evals |
 | [docs/security.md](docs/security.md) | Threat model, controls, provider approvals, compliance path |
 | [docs/testing.md](docs/testing.md) | Test layers, rules, fixtures, definition of done |
-| [docs/operations.md](docs/operations.md) | Environments, delivery, infrastructure, observability, runbooks |
 
