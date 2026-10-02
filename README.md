@@ -40,5 +40,4 @@ Copy `apps/api/.env.example` → `apps/api/.env` and `apps/web/.env.example` →
 | [docs/security.md](docs/security.md) | Threat model, controls, provider approvals, compliance path |
 | [docs/testing.md](docs/testing.md) | Test layers, rules, fixtures, definition of done |
 | [docs/operations.md](docs/operations.md) | Environments, delivery, infrastructure, observability, runbooks |
-| [docs/research/contxt-teardown.md](docs/research/contxt-teardown.md) | Product teardown and the ranked feature list |
 
