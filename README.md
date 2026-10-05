@@ -9,7 +9,6 @@ came from.
 
 ```
 docs/       plan, architecture, LLM, security, testing, operations, research
-.claude/    Claude Code skills (frontend-developer)
 ```
 
 ## Quick start
