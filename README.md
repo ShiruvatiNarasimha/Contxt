@@ -8,7 +8,6 @@ came from.
 ## Repository
 
 ```
-apps/web    Next.js 16 + Tailwind v4 + shadcn/ui — landing page now, product app next
 apps/api    FastAPI + SQLAlchemy + Alembic (Python 3.13, uv)
 docs/       plan, architecture, LLM, security, testing, operations, research
 .claude/    Claude Code skills (frontend-developer)
