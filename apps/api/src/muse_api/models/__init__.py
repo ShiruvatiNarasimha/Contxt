@@ -7,13 +7,15 @@ from muse_api.models.access import (
     PrincipalMember,
 )
 from muse_api.models.audit import ActorType, AuditCategory, AuditEvent
-from muse_api.models.base import TENANT_TABLES, Base
+from muse_api.models.base import GLOBAL_TABLES, TENANT_TABLES, Base
 from muse_api.models.connection import (
     Connection,
     ConnectionMode,
     ConnectionStatus,
     Exclusion,
     ExclusionKind,
+    OAuthState,
+    ProviderAccount,
     Secret,
     SyncState,
     SyncStatus,
@@ -41,6 +43,7 @@ from muse_api.models.workspace import (
 
 __all__ = [
     "EMBEDDING_DIMENSIONS",
+    "GLOBAL_TABLES",
     "TENANT_TABLES",
     "ActorType",
     "Answer",
@@ -66,10 +69,12 @@ __all__ = [
     "MemberRole",
     "MemberStatus",
     "Membership",
+    "OAuthState",
     "Principal",
     "PrincipalClosure",
     "PrincipalKind",
     "PrincipalMember",
+    "ProviderAccount",
     "Region",
     "Secret",
     "SyncState",

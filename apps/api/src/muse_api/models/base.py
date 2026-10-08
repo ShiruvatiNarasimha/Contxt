@@ -49,3 +49,15 @@ def tenant_table(name: str) -> str:
     """Register `name` as a tenant table and return it (use as `__tablename__`)."""
     TENANT_TABLES.add(name)
     return name
+
+
+# Tables that name a workspace but are read before any workspace is known (a pending
+# OAuth state, which workspace a Slack team belongs to). They hold ids, short labels
+# and timestamps only — never content — and tests/test_tenancy.py checks that.
+GLOBAL_TABLES: set[str] = set()
+
+
+def global_table(name: str) -> str:
+    """Register `name` as a global table that names a workspace (use as `__tablename__`)."""
+    GLOBAL_TABLES.add(name)
+    return name

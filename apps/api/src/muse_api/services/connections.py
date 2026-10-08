@@ -5,18 +5,21 @@ to the Halcyon sample company at once; real tools go through their OAuth flow
 (connectors land provider by provider).
 """
 
+import json
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import httpx
 from fastapi import HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from muse_api.config import Settings
 from muse_api.connectors.base import ConnectorContext, StreamInfo
-from muse_api.connectors.registry import LIVE, connector_for, sample_providers
+from muse_api.connectors.oauth import Installation
+from muse_api.connectors.registry import connector_for, live_providers, sample_providers
 from muse_api.models import (
     AuditEvent,
     Chunk,
@@ -27,10 +30,13 @@ from muse_api.models import (
     Exclusion,
     ExclusionKind,
     Identity,
+    ProviderAccount,
+    Secret,
     SyncState,
     SyncStatus,
     User,
 )
+from muse_api.runtime import Runtime
 from muse_api.services import audit, exclusions
 from muse_api.services.workspaces import WorkspaceAccess
 
@@ -196,10 +202,14 @@ async def get_connection(session: AsyncSession, provider: str) -> ConnectionView
     return views[0] if views else None
 
 
-def available(access: WorkspaceAccess, provider: str) -> bool:
+def available(access: WorkspaceAccess, provider: str, settings: Settings) -> bool:
     if access.workspace.sample_data:
         return provider in sample_providers()
-    return provider in LIVE
+    return provider in live_providers(settings)
+
+
+def available_providers(access: WorkspaceAccess, settings: Settings) -> frozenset[str]:
+    return sample_providers() if access.workspace.sample_data else live_providers(settings)
 
 
 async def preview_streams(
@@ -238,26 +248,23 @@ async def connect(
     provider: str,
     exclude: list[tuple[ExclusionKind, str, str]] | None = None,
 ) -> uuid.UUID:
-    """Create (or revive) the workspace's connection to `provider`, ready to sync.
-    `exclude` lists (kind, external id, label) targets never to read, recorded before
-    the first sync can fetch anything."""
+    """Create (or revive) a sample workspace's connection to the sample company's
+    `provider`, ready to sync. `exclude` lists (kind, external id, label) targets never
+    to read, recorded before the first sync can fetch anything. Real tools are
+    installed over OAuth instead (`install`)."""
     if provider not in PROVIDER_NAMES:
         raise HTTPException(404, "Luno doesn’t know that tool.")
-    sample = access.workspace.sample_data
-    if not available(access, provider):
-        if sample:
-            raise HTTPException(
-                409,
-                f"The sample company doesn’t use {provider_name(provider)}. "
-                "Create a workspace for your own tools to connect it.",
-            )
+    if not access.workspace.sample_data:
+        # Real tools are installed over OAuth (services/oauth.py), never created here.
+        raise HTTPException(409, f"{provider_name(provider)} connects through its own sign-in.")
+    if provider not in sample_providers():
         raise HTTPException(
             409,
-            f"{provider_name(provider)} isn’t set up on this deployment yet. "
-            "An administrator needs to add its OAuth app.",
+            f"The sample company doesn’t use {provider_name(provider)}. "
+            "Create a workspace for your own tools to connect it.",
         )
     workspace_id = access.workspace.id
-    mode = ConnectionMode.sample if sample else ConnectionMode.live
+    mode = ConnectionMode.sample
     async with session.begin():
         stmt = insert(Connection).values(
             workspace_id=workspace_id,
@@ -311,9 +318,95 @@ async def connect(
             action="connected",
             category="connection",
             target=("connection", str(connection_id), provider_name(provider)),
-            detail="Sample company data" if sample else None,
+            detail="Sample company data",
         )
     return connection_id
+
+
+async def install(
+    session: AsyncSession,
+    rt: Runtime,
+    access: WorkspaceAccess,
+    *,
+    user_id: uuid.UUID,
+    user_name: str,
+    provider: str,
+    installation: Installation,
+) -> uuid.UUID:
+    """Keep what a provider granted and ready the workspace's connection to sync: the
+    tokens encrypted (bound to this workspace), the tool's account routed here for its
+    webhooks. One Luno workspace per tool account."""
+    workspace_id = access.workspace.id
+    sealed = await rt.encryptor.encrypt(
+        json.dumps(installation.credentials).encode(), workspace_id=workspace_id
+    )
+    now = datetime.now(UTC)
+    async with session.begin():
+        route = await session.get(
+            ProviderAccount, (provider, installation.external_account_id), with_for_update=True
+        )
+        if route is not None and route.workspace_id != workspace_id:
+            # Never say which workspace: that would leak across tenants.
+            raise HTTPException(
+                409,
+                f"This {provider_name(provider)} workspace is already connected to another "
+                "Luno workspace. Disconnect it there first.",
+            )
+        secret = Secret(
+            workspace_id=workspace_id,
+            purpose=f"{provider}:oauth",
+            ciphertext=sealed.ciphertext,
+            encrypted_dek=sealed.encrypted_dek,
+            key_id=sealed.key_id,
+        )
+        session.add(secret)
+        await session.flush()
+        connection = (
+            await session.execute(
+                select(Connection).where(
+                    Connection.provider == provider, Connection.owner_user_id.is_(None)
+                )
+            )
+        ).scalar_one_or_none()
+        replaced = connection.secret_id if connection is not None else None
+        if connection is None:
+            connection = Connection(workspace_id=workspace_id, provider=provider)
+            session.add(connection)
+        connection.mode = ConnectionMode.live
+        connection.status = ConnectionStatus.connecting
+        connection.installed_by = user_id
+        connection.secret_id = secret.id
+        connection.scopes = installation.scopes
+        connection.external_account_id = installation.external_account_id
+        connection.external_account_name = installation.external_account_name
+        connection.settings = {**(connection.settings or {}), **installation.settings}
+        connection.revoked_at = None
+        connection.last_error = None
+        await session.flush()
+        if replaced is not None:
+            await session.execute(delete(Secret).where(Secret.id == replaced))
+        if route is None:
+            session.add(
+                ProviderAccount(
+                    provider=provider,
+                    external_account_id=installation.external_account_id,
+                    workspace_id=workspace_id,
+                    connection_id=connection.id,
+                )
+            )
+        else:
+            route.connection_id = connection.id
+        audit.add(
+            session,
+            workspace_id=workspace_id,
+            actor=audit.Actor.user(user_id, user_name),
+            action="connected",
+            category="connection",
+            target=("connection", str(connection.id), provider_name(provider)),
+            detail=installation.external_account_name,
+            attributes={"scopes": installation.scopes, "at": now.isoformat()},
+        )
+    return connection.id
 
 
 async def disconnect(
@@ -346,6 +439,10 @@ async def disconnect(
             update(Document)
             .where(Document.connection_id == connection_id, Document.deleted_at.is_(None))
             .values(deleted_at=now)
+        )
+        # Its webhooks go nowhere from now on, and the account can be connected elsewhere.
+        await session.execute(
+            delete(ProviderAccount).where(ProviderAccount.connection_id == connection_id)
         )
         audit.add(
             session,

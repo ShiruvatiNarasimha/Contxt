@@ -17,7 +17,12 @@ from sqlalchemy import CursorResult, Result, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from muse_api.connectors.base import ConnectorContext, CredentialsRevoked, RateLimited
+from muse_api.connectors.base import (
+    ConnectorContext,
+    CredentialsRevoked,
+    ProviderError,
+    RateLimited,
+)
 from muse_api.connectors.registry import NotAvailable, connector_for
 from muse_api.ingestion.embeddings import EmbeddingRateLimited
 from muse_api.ingestion.pipeline import IngestStats, ingest_page
@@ -70,6 +75,17 @@ async def _context(
             workspace_id=workspace_id,
         )
         credentials = json.loads(plaintext)
+    names: dict[str, str] = {}
+    if connection.mode == ConnectionMode.live:
+        names = dict(
+            (
+                await session.execute(
+                    select(Identity.external_id, Identity.display_name).where(
+                        Identity.provider == connection.provider
+                    )
+                )
+            ).all()
+        )
     return ConnectorContext(
         workspace_id=workspace_id,
         workspace_name=workspace.name,
@@ -80,6 +96,7 @@ async def _context(
         credentials=credentials,
         owner_name=installer.name if installer else None,
         owner_email=installer.email if installer else None,
+        names=names,
     )
 
 
@@ -103,6 +120,9 @@ async def start(
         await _fail(
             session, connection_id, "The tool no longer accepts Luno’s access. Reconnect it."
         )
+        return []
+    except ProviderError as exc:
+        await _fail(session, connection_id, exc.message)
         return []
     except NotAvailable:
         await _fail(session, connection_id, "This tool can’t be synced on this deployment.")
@@ -157,21 +177,7 @@ async def start(
                 runnable.append(info.key)
         if excluded_streams:
             # Excluded means never readable: drop anything read before the exclusion.
-            # The API hides it at once (deleted_at); its passages go for good here.
-            in_excluded = select(Document.id).where(
-                Document.connection_id == connection_id,
-                Document.stream.in_(excluded_streams),
-            )
-            hidden = _rowcount(
-                await session.execute(
-                    update(Document)
-                    .where(Document.id.in_(in_excluded), Document.deleted_at.is_(None))
-                    .values(deleted_at=_now())
-                )
-            )
-            removed = _rowcount(
-                await session.execute(delete(Chunk).where(Chunk.document_id.in_(in_excluded)))
-            )
+            hidden, removed = await _forget(session, connection_id, excluded_streams)
             await session.execute(
                 update(SyncState)
                 .where(
@@ -183,6 +189,26 @@ async def start(
             )
             if hidden or removed:
                 log.info("sync.excluded_removed", documents=hidden, passages=removed)
+        offered = {info.key for info in streams}
+        vanished = [
+            stream
+            for stream in (
+                await session.execute(
+                    select(SyncState.stream).where(SyncState.connection_id == connection_id)
+                )
+            ).scalars()
+            if stream not in offered
+        ]
+        if vanished:
+            # A stream the tool no longer offers (the bot left the channel, it was
+            # deleted) can't be checked for access any more: narrow, never widen.
+            hidden, removed = await _forget(session, connection_id, vanished)
+            await session.execute(
+                delete(SyncState).where(
+                    SyncState.connection_id == connection_id, SyncState.stream.in_(vanished)
+                )
+            )
+            log.info("sync.streams_gone", streams=len(vanished), documents=hidden, passages=removed)
         await session.execute(
             update(Connection)
             .where(Connection.id == connection_id)
@@ -193,6 +219,27 @@ async def start(
             )
         )
     return runnable
+
+
+async def _forget(
+    session: AsyncSession, connection_id: uuid.UUID, streams: list[str]
+) -> tuple[int, int]:
+    """Make everything read from `streams` unreadable: hidden at once (deleted_at),
+    its passages gone for good. Returns (documents hidden, passages removed)."""
+    documents = select(Document.id).where(
+        Document.connection_id == connection_id, Document.stream.in_(streams)
+    )
+    hidden = _rowcount(
+        await session.execute(
+            update(Document)
+            .where(Document.id.in_(documents), Document.deleted_at.is_(None))
+            .values(deleted_at=_now())
+        )
+    )
+    removed = _rowcount(
+        await session.execute(delete(Chunk).where(Chunk.document_id.in_(documents)))
+    )
+    return hidden, removed
 
 
 def _rowcount(result: Result[Any]) -> int:
@@ -247,9 +294,28 @@ async def page(
             session, connection_id, "The tool no longer accepts Luno’s access. Reconnect it."
         )
         return PageOutcome(more=False)
+    except ProviderError as exc:
+        # This stream stops and says why; the tool's other streams carry on.
+        async with session.begin():
+            await session.execute(
+                update(SyncState)
+                .where(SyncState.connection_id == connection_id, SyncState.stream == stream)
+                .values(status=SyncStatus.error, last_error=exc.message[:500], last_run_at=_now())
+            )
+        return PageOutcome(more=False)
 
     more = fetched.next_cursor is not None
     async with session.begin():
+        if fetched.directory is not None:
+            # Who is in what, before the documents that name them in their ACLs.
+            await upsert_directory(
+                session,
+                workspace_id=workspace_id,
+                connection_id=connection_id,
+                directory=fetched.directory,
+            )
+            await rebuild_closure(session, workspace_id=workspace_id)
+            await link_identities(session)
         stats = await ingest_page(
             session,
             workspace_id=workspace_id,
@@ -273,7 +339,9 @@ async def page(
             update(SyncState)
             .where(SyncState.connection_id == connection_id, SyncState.stream == stream)
             .values(
-                cursor=fetched.next_cursor,
+                # Caught up: the next run starts where the connector says (new messages
+                # since …), or from the top.
+                cursor=fetched.next_cursor if more else fetched.resume,
                 backfill_done=SyncState.backfill_done | (not more),
                 status=SyncStatus.running if more else SyncStatus.idle,
                 documents=documents,

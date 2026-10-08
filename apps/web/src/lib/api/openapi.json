@@ -1418,6 +1418,86 @@
         "title": "NoteLine",
         "type": "object"
       },
+      "OAuthCallbackIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "state": {
+            "maxLength": 200,
+            "minLength": 16,
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "OAuthCallbackIn",
+        "type": "object"
+      },
+      "OAuthCallbackOut": {
+        "properties": {
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "provider",
+          "connection"
+        ],
+        "title": "OAuthCallbackOut",
+        "type": "object"
+      },
       "PersonOut": {
         "properties": {
           "company": {
@@ -2994,6 +3074,64 @@
         ]
       }
     },
+    "/v1/oauth/{provider}/callback": {
+      "post": {
+        "description": "Redeem a provider's OAuth answer (the web app forwards it with the admin's own\nsession). The state is single use and bound to the admin who started; a refusal\nby the provider comes back as `error`, with the workspace to return to.",
+        "operationId": "finish_install_v1_oauth__provider__callback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthCallbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthCallbackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Finish Install",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
     "/v1/waitlist": {
       "post": {
         "operationId": "create_waitlist_entry_v1_waitlist_post",
@@ -3675,7 +3813,7 @@
         ]
       },
       "post": {
-        "description": "Connect a tool for the whole workspace and start reading it. Streams listed in\n`exclude` become exclusions before anything is fetched.",
+        "description": "Connect a tool for the whole workspace and start reading it. Streams listed in\n`exclude` become exclusions before anything is fetched. A real tool first needs\nan admin's consent on the tool's own page: the answer is where to send them\n(`authorize_url`), and the connection exists once they come back.",
         "operationId": "connect_v1_workspaces__slug__connections__provider__post",
         "parameters": [
           {

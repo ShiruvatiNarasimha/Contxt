@@ -88,6 +88,13 @@ class Settings(BaseSettings):
     llm_grade_model: str = "claude-opus-5"
     llm_grade_effort: Effort = "high"
 
+    # ── Slack (slack/manifest.yaml creates the app) ───────────────────────────
+    # From the app's Basic Information page. Slack is offered only when all three are
+    # set; OAuth sends people back to <MUSE_WEB_URL>/connect/slack/callback.
+    slack_client_id: str | None = None
+    slack_client_secret: SecretStr | None = None
+    slack_signing_secret: SecretStr | None = None
+
     # ── Email ─────────────────────────────────────────────────────────────────
     # outbox: write .eml files to `mail_outbox_dir` (development). smtp / resend: send.
     mail_transport: Literal["outbox", "smtp", "resend"] = "outbox"
@@ -103,6 +110,10 @@ class Settings(BaseSettings):
     @property
     def llm_configured(self) -> bool:
         return self.anthropic_api_key is not None
+
+    @property
+    def slack_configured(self) -> bool:
+        return bool(self.slack_client_id and self.slack_client_secret and self.slack_signing_secret)
 
     @property
     def workos_configured(self) -> bool:

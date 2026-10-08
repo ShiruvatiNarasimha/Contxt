@@ -158,6 +158,28 @@ export interface paths {
     patch: operations["update_me_v1_me_patch"]
     trace?: never
   }
+  "/v1/oauth/{provider}/callback": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Finish Install
+     * @description Redeem a provider's OAuth answer (the web app forwards it with the admin's own
+     *     session). The state is single use and bound to the admin who started; a refusal
+     *     by the provider comes back as `error`, with the workspace to return to.
+     */
+    post: operations["finish_install_v1_oauth__provider__callback_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/v1/waitlist": {
     parameters: {
       query?: never
@@ -321,7 +343,9 @@ export interface paths {
     /**
      * Connect
      * @description Connect a tool for the whole workspace and start reading it. Streams listed in
-     *     `exclude` become exclusions before anything is fetched.
+     *     `exclude` become exclusions before anything is fetched. A real tool first needs
+     *     an admin's consent on the tool's own page: the answer is where to send them
+     *     (`authorize_url`), and the connection exists once they come back.
      */
     post: operations["connect_v1_workspaces__slug__connections__provider__post"]
     /**
@@ -1078,6 +1102,25 @@ export interface components {
       /** Tone */
       tone?: ("muted" | "signal" | "ok") | null
     }
+    /** OAuthCallbackIn */
+    OAuthCallbackIn: {
+      /** Code */
+      code?: string | null
+      /** Error */
+      error?: string | null
+      /** State */
+      state: string
+    }
+    /** OAuthCallbackOut */
+    OAuthCallbackOut: {
+      connection: components["schemas"]["ConnectionOut"] | null
+      /** Error */
+      error?: string | null
+      /** Provider */
+      provider: string
+      /** Slug */
+      slug: string
+    }
     /** PersonOut */
     PersonOut: {
       /** Company */
@@ -1746,6 +1789,41 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["UserOut"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  finish_install_v1_oauth__provider__callback_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        provider: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OAuthCallbackIn"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["OAuthCallbackOut"]
         }
       }
       /** @description Validation Error */

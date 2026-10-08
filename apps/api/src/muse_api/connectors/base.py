@@ -8,7 +8,7 @@ idempotency, permission and deletion guarantees.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, ClassVar, Protocol
@@ -46,6 +46,9 @@ class IdentitySpec:
     is_external: bool = False
     is_bot: bool = False
     attributes: dict[str, Any] = field(default_factory=dict)
+    # Known only by id so far (a channel member the people stream hasn't reached):
+    # created if missing, never overwriting what is already known about them.
+    stub: bool = False
 
 
 @dataclass(frozen=True)
@@ -109,6 +112,11 @@ class SyncPage:
     deleted: Sequence[str] = ()
     # None means the stream has caught up.
     next_cursor: dict[str, Any] | None = None
+    # Where the next run starts once caught up (new messages since …). None: from the top.
+    resume: dict[str, Any] | None = None
+    # People, groups and memberships learned on this page, applied before its documents
+    # (a channel's members before its messages).
+    directory: Directory | None = None
 
 
 class RateLimited(Exception):
@@ -124,6 +132,15 @@ class CredentialsRevoked(Exception):
     """The provider no longer accepts our token (uninstalled, revoked, expired)."""
 
 
+class ProviderError(Exception):
+    """The provider refused in a way retrying won't fix (a missing permission, a bad
+    request). `message` is for the admin, on the connection's page."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
 @dataclass(frozen=True)
 class ConnectorContext:
     workspace_id: uuid.UUID
@@ -137,6 +154,8 @@ class ConnectorContext:
     # The signed-in owner's name, for the sample company's “you”.
     owner_name: str | None = None
     owner_email: str | None = None
+    # The provider's people already known, external id → name (for mentions).
+    names: Mapping[str, str] = field(default_factory=dict)
 
 
 class Connector(Protocol):

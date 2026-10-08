@@ -2,8 +2,7 @@ import uuid
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 
-from muse_api.auth.deps import CurrentUser, CurrentWorkspace, WorkspaceAdmin
-from muse_api.connectors.registry import LIVE, sample_providers
+from muse_api.auth.deps import CurrentUser, CurrentWorkspace, SettingsDep, WorkspaceAdmin
 from muse_api.deps import SessionDep
 from muse_api.jobs.sync import defer_purge, defer_start
 from muse_api.models import ExclusionKind
@@ -21,7 +20,7 @@ from muse_api.schemas.connections import (
 )
 from muse_api.schemas.workspaces import ExclusionIn, ExclusionList, ExclusionOut
 from muse_api.services import connections as connection_service
-from muse_api.services import exclusions
+from muse_api.services import exclusions, oauth
 from muse_api.services.connections import ConnectionView, provider_name
 
 router = APIRouter(prefix="/v1/workspaces/{slug}", tags=["connections"])
@@ -61,9 +60,11 @@ def connection_out(v: ConnectionView) -> ConnectionOut:
 
 
 @router.get("/connections")
-async def list_connections(access: CurrentWorkspace, session: SessionDep) -> ConnectionList:
+async def list_connections(
+    access: CurrentWorkspace, session: SessionDep, settings: SettingsDep
+) -> ConnectionList:
     views, people = await connection_service.list_connections(session)
-    available = sample_providers() if access.workspace.sample_data else frozenset(LIVE)
+    available = connection_service.available_providers(access, settings)
     return ConnectionList(
         connections=[connection_out(v) for v in views], available=sorted(available), people=people
     )
@@ -166,7 +167,14 @@ async def connect(
     data: ConnectRequest | None = None,
 ) -> ConnectStarted:
     """Connect a tool for the whole workspace and start reading it. Streams listed in
-    `exclude` become exclusions before anything is fetched."""
+    `exclude` become exclusions before anything is fetched. A real tool first needs
+    an admin's consent on the tool's own page: the answer is where to send them
+    (`authorize_url`), and the connection exists once they come back."""
+    if not access.workspace.sample_data:
+        url = await oauth.begin(
+            session, request.app.state.runtime, access, user_id=auth.user_id, provider=provider
+        )
+        return ConnectStarted(connection=None, authorize_url=url)
     exclude: list[tuple[ExclusionKind, str, str]] = []
     if data and data.exclude:
         wanted = set(data.exclude)

@@ -11,13 +11,14 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     false,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from muse_api.ids import uuid7
-from muse_api.models.base import Base, TimestampMixin, pg_enum, tenant_table
+from muse_api.models.base import Base, TimestampMixin, global_table, pg_enum, tenant_table
 
 
 class ConnectionStatus(StrEnum):
@@ -168,3 +169,36 @@ class Exclusion(TimestampMixin, Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+
+
+class OAuthState(Base):
+    """A pending OAuth authorization: the random `state` sent to the provider, kept
+    only as a hash, with who asked and for which workspace. Single use; expires in
+    minutes. Not a tenant table: the callback finds it by its state, before it knows
+    the workspace. Ids only."""
+
+    __tablename__ = global_table("oauth_states")
+
+    state_hash: Mapped[bytes] = mapped_column(LargeBinary(32), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    provider: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+
+
+class ProviderAccount(Base):
+    """Which Luno workspace a provider account (a Slack team) belongs to, so the
+    provider's webhooks can be routed before any workspace is known. One workspace
+    per account. Not a tenant table; ids only."""
+
+    __tablename__ = global_table("provider_accounts")
+    __table_args__ = (Index("ix_provider_accounts_workspace_id", "workspace_id"),)
+
+    provider: Mapped[str] = mapped_column(String(40), primary_key=True)
+    external_account_id: Mapped[str] = mapped_column(String(200), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("connections.id", ondelete="CASCADE")
+    )
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

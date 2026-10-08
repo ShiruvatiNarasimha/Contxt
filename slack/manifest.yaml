@@ -1,0 +1,83 @@
+# Luno's Slack app. Create it at https://api.slack.com/apps → Create New App → From a
+# manifest, in the Slack workspace Luno will read, after replacing the two hosts:
+#
+#   https://luno-web.example.com   your web app (MUSE_WEB_URL on the API)
+#   https://luno-api.example.com   your API, reachable from the internet (Slack calls it)
+#
+# Then copy the app's Client ID, Client Secret and Signing Secret (Basic Information)
+# into MUSE_SLACK_CLIENT_ID, MUSE_SLACK_CLIENT_SECRET and MUSE_SLACK_SIGNING_SECRET,
+# restart the API, and connect Slack from Luno's Connections page.
+#
+# An app created this way is internal to the company that creates it, so Slack's
+# 2025 limits for non-Marketplace apps (1 history request a minute, 15 messages a page)
+# don't apply to it. A Luno that installs one app into many companies' workspaces
+# needs Slack Marketplace approval instead (docs/security.md).
+#
+# Scopes are the least Luno needs (docs/PLAN.md M5): channels the bot is invited to,
+# people (with emails, to link them to Luno accounts), mentions and DMs to the bot,
+# and posting its answers. No user tokens, and never DMs between people. Keep them in
+# step with BOT_SCOPES in apps/api/src/muse_api/connectors/slack/oauth.py.
+
+display_information:
+  name: Luno
+  description: Your company's shared memory. Answers with citations, from what you can open.
+  background_color: "#151412"
+  long_description: >-
+    Luno reads the channels it is invited to and remembers who decided what and why. Mention
+    @Luno in a channel or send it a direct message, and it answers in the thread with links
+    to its sources. In a channel it uses only what every member of that channel can open, so
+    an answer never shows anyone something they couldn't already see. It never reads direct
+    messages between people.
+
+features:
+  app_home:
+    home_tab_enabled: true
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: false
+  bot_user:
+    display_name: Luno
+    always_online: true
+
+oauth_config:
+  redirect_urls:
+    - https://luno-web.example.com/connect/slack/callback
+  scopes:
+    bot:
+      - app_mentions:read
+      - channels:history
+      - channels:read
+      - chat:write
+      - groups:history
+      - groups:read
+      - im:history
+      - team:read
+      - users:read
+      - users:read.email
+
+settings:
+  event_subscriptions:
+    request_url: https://luno-api.example.com/v1/slack/events
+    bot_events:
+      - app_home_opened
+      - app_mention
+      - app_uninstalled
+      - channel_archive
+      - channel_deleted
+      - channel_rename
+      - group_archive
+      - group_deleted
+      - group_rename
+      - member_joined_channel
+      - member_left_channel
+      - message.channels
+      - message.groups
+      - message.im
+      - team_join
+      - tokens_revoked
+      - user_change
+  interactivity:
+    is_enabled: true
+    request_url: https://luno-api.example.com/v1/slack/interactions
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

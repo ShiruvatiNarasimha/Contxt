@@ -11,7 +11,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useOptimistic, useState, useTransition } from "react"
+import { Suspense, useOptimistic, useState, useTransition } from "react"
 import { toast } from "sonner"
 
 import {
@@ -35,6 +35,7 @@ import { PageBody, Panel, PanelHeader, Pill } from "../common/page"
 import { RelativeTime } from "../common/relative-time"
 import { useAppSession, useIsAdmin, type AppConnection } from "../shell/session-context"
 import { ConnectDialog } from "./connect-dialog"
+import { OAuthReturn } from "./oauth-return"
 import { SlackPreview, TeamsPreview } from "./surface-preview"
 
 const VERBS: Record<string, string> = {
@@ -116,6 +117,9 @@ export function ConnectionDetail({
 
   return (
     <PageBody wide>
+      <Suspense>
+        <OAuthReturn name={connector.name} href={`${base}/connections/${connector.id}`} />
+      </Suspense>
       <Link
         href={`${base}/connections`}
         className="inline-flex items-center gap-1.5 text-[13px] text-ink-3 hover:text-ink"

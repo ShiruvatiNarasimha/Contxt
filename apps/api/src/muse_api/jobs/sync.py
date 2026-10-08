@@ -5,6 +5,7 @@ import uuid
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from muse_api.connectors.base import RateLimited
 from muse_api.jobs.context import defer, tenant_job
 from muse_api.jobs.ingest import defer_embed
 from muse_api.runtime import Runtime
@@ -24,17 +25,25 @@ def stream_lock(connection_id: str, stream: str) -> str:
 async def sync_start(
     session: AsyncSession, rt: Runtime, workspace_id: uuid.UUID, connection_id: str
 ) -> None:
-    streams = await sync.start(session, rt, workspace_id, uuid.UUID(connection_id))
+    try:
+        streams = await sync.start(session, rt, workspace_id, uuid.UUID(connection_id))
+    except RateLimited as exc:
+        # The tool asked us to slow down while listing what it holds: start over later.
+        await defer_start(str(workspace_id), connection_id, delay_seconds=exc.retry_after)
+        return
     for stream in streams:
         await defer_page(str(workspace_id), connection_id, stream)
     if not streams:
         await defer_embed(str(workspace_id))
 
 
-async def defer_start(workspace_id: str, connection_id: str) -> int | None:
+async def defer_start(
+    workspace_id: str, connection_id: str, delay_seconds: float | None = None
+) -> int | None:
     return await defer(
         sync_start,
         queueing_lock=f"sync-start:{connection_id}",
+        delay_seconds=delay_seconds,
         workspace_id=workspace_id,
         connection_id=connection_id,
     )

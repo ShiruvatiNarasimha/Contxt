@@ -90,3 +90,20 @@ class ConnectionUpdate(Input):
 class StreamExclusion(Input):
     stream: str = Field(min_length=1, max_length=300)
     excluded: bool
+
+
+class OAuthCallbackIn(Input):
+    # From the provider's redirect, as the web app received it.
+    state: str = Field(min_length=16, max_length=200)
+    code: str | None = Field(default=None, max_length=1000)
+    # The provider's error when the admin didn't grant access ("access_denied").
+    error: str | None = Field(default=None, max_length=200)
+
+
+class OAuthCallbackOut(BaseModel):
+    # Where to take the admin next.
+    slug: str
+    provider: str
+    connection: ConnectionOut | None
+    # Why nothing was connected, in words for the admin.
+    error: str | None = None

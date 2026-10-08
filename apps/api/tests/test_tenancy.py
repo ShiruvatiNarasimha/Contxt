@@ -9,7 +9,8 @@ import uuid
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import text
+from sqlalchemy import JSON, String, Text, text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +18,7 @@ from muse_api import tenancy
 from muse_api.config import Settings
 from muse_api.db import create_engine
 from muse_api.llm.fake import FakeLLM
-from muse_api.models import TENANT_TABLES, Base, Secret
+from muse_api.models import GLOBAL_TABLES, TENANT_TABLES, Base, Secret
 from muse_api.runtime import Runtime
 from muse_api.services import sync
 from tests.factories import create_workspace, sign_in
@@ -84,9 +85,21 @@ def test_every_table_with_workspace_id_is_registered_as_a_tenant_table() -> None
     with_column = {
         name
         for name, table in Base.metadata.tables.items()
-        if "workspace_id" in table.columns and name not in {"workspaces"}
+        if "workspace_id" in table.columns and name not in {"workspaces"} | GLOBAL_TABLES
     }
     assert with_column == TENANT_TABLES
+
+
+def test_global_tables_that_name_a_workspace_hold_no_content() -> None:
+    """The exceptions to row-level security are looked up before a workspace is known
+    (OAuth states, webhook routing). They may hold ids, short labels and timestamps —
+    never text, JSON or anything long enough to be content."""
+    for name in GLOBAL_TABLES:
+        for column in Base.metadata.tables[name].columns:
+            kind = column.type
+            assert not isinstance(kind, Text | JSON | JSONB | ARRAY), (name, column.name)
+            if isinstance(kind, String):
+                assert (kind.length or 10_000) <= 200, (name, column.name)
 
 
 async def count(session: AsyncSession, table: str, workspace_id: uuid.UUID) -> int:

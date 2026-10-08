@@ -109,7 +109,15 @@ function Flow({
         Authorize Luno, choose what it reads, and start the first sync.
       </DialogDescription>
 
-      {step === "consent" ? (
+      {step === "consent" && !sample ? (
+        <LiveConsent
+          connector={connector}
+          pending={pending}
+          error={error}
+          onCancel={onClose}
+          onContinue={() => start([])}
+        />
+      ) : step === "consent" ? (
         <>
           <Consent
             connector={connector}
@@ -356,6 +364,72 @@ function Header({ connector, title }: { connector: Connector; title: string }) {
           {connector.name}
         </p>
         <p className="text-[15px] font-semibold">{title}</p>
+      </div>
+    </div>
+  )
+}
+
+/** A real tool: say plainly what happens and what Luno reads, then hand over to the
+ * tool’s own consent page. Nothing here imitates the vendor’s screen. */
+function LiveConsent({
+  connector,
+  pending,
+  error,
+  onCancel,
+  onContinue,
+}: {
+  connector: Connector
+  pending: boolean
+  error: string | null
+  onCancel: () => void
+  onContinue: () => void
+}) {
+  return (
+    <div>
+      <Header connector={connector} title={`Connect ${connector.name}`} />
+      <div className="px-6 py-5">
+        <p className="text-[13px] leading-relaxed text-ink-2">
+          You’ll approve access on {connector.name}’s own page, then come back here while Luno
+          reads, newest first.
+        </p>
+        <p className="mt-5 font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">
+          What Luno reads
+        </p>
+        <ul className="mt-2 space-y-1.5 text-[13px] text-ink">
+          {connector.reads.map((r) => (
+            <li key={r} className="flex items-start gap-2">
+              <CheckIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-ok" strokeWidth={2} />
+              {r}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-5 font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">
+          Who sees it
+        </p>
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-2">{connector.permissions}</p>
+        {error ? (
+          <p role="alert" className="mt-4 text-[13px] text-signal">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex items-center justify-end gap-2 border-t border-rule bg-paper px-6 py-3">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="inline-flex h-9 items-center rounded-md px-3.5 text-sm text-ink-2 hover:bg-paper-sunken"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={onContinue}
+          className="inline-flex h-9 items-center gap-2 rounded-md bg-ink px-4 text-sm font-medium text-paper hover:opacity-90 disabled:opacity-60"
+        >
+          {pending ? "Opening…" : `Continue to ${connector.name}`}
+          <ArrowRightIcon className="size-3.5" strokeWidth={2} />
+        </button>
       </div>
     </div>
   )

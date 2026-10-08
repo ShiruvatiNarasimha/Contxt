@@ -7,12 +7,23 @@ provider without one can't be connected for real yet.
 
 from functools import cache
 
+from muse_api.config import Settings
 from muse_api.connectors.base import Connector
+from muse_api.connectors.oauth import OAuthProvider
 from muse_api.connectors.sample import SampleConnector, company
+from muse_api.connectors.slack import SlackConnector
+from muse_api.connectors.slack.oauth import SlackOAuth
 from muse_api.models import ConnectionMode
 
-# provider id → live connector factory. Filled by the real connectors (Slack, Google, …).
-LIVE: dict[str, type[Connector]] = {}
+# provider id → live connector factory, as the real connectors land.
+LIVE: dict[str, type[Connector]] = {"slack": SlackConnector}
+# provider id → how an admin installs it (OAuth).
+OAUTH: dict[str, OAuthProvider] = {"slack": SlackOAuth()}
+
+
+def live_providers(settings: Settings) -> frozenset[str]:
+    """Real tools this deployment can connect: a connector, and its OAuth app set up."""
+    return frozenset(p for p, oauth in OAUTH.items() if p in LIVE and oauth.configured(settings))
 
 
 class NotAvailable(Exception):

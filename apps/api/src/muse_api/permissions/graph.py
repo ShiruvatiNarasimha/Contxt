@@ -58,7 +58,9 @@ async def upsert_directory(
     """Store identities, principals and memberships. Idempotent.
 
     Memberships are replaced per group: a group the directory mentions ends up with
-    exactly the members listed; groups it doesn't mention are left alone.
+    exactly the members listed; groups it doesn't mention are left alone. Stub
+    identities (known only by id so far) are created if missing and never overwrite
+    what is already known.
     """
     identities: dict[IdentityRef, uuid.UUID] = {}
     for spec in directory.identities:
@@ -77,6 +79,26 @@ async def upsert_directory(
             "attributes": spec.attributes,
         }
         ins = insert(Identity).values(**values)
+        if spec.stub:
+            found = (
+                await session.execute(
+                    ins.on_conflict_do_nothing(constraint="uq_identities_source").returning(
+                        Identity.id
+                    )
+                )
+            ).scalar_one_or_none()
+            identities[spec.ref] = (
+                found
+                or (
+                    await session.execute(
+                        select(Identity.id).where(
+                            Identity.provider == spec.ref.provider,
+                            Identity.external_id == spec.ref.external_id,
+                        )
+                    )
+                ).scalar_one()
+            )
+            continue
         upsert = ins.on_conflict_do_update(
             constraint="uq_identities_source",
             set_={k: ins.excluded[k] for k in values if k != "workspace_id"},
@@ -85,10 +107,10 @@ async def upsert_directory(
 
     principals: dict[PrincipalRef, uuid.UUID] = {}
     specs = [
-        (identity_principal(s.ref), s.display_name, None, False, identities[s.ref])
+        (identity_principal(s.ref), s.display_name, None, False, identities[s.ref], s.stub)
         for s in directory.identities
-    ] + [(p.ref, p.display_name, p.source, p.is_shared, None) for p in directory.principals]
-    for ref, name, source, shared, identity_id in specs:
+    ] + [(p.ref, p.display_name, p.source, p.is_shared, None, False) for p in directory.principals]
+    for ref, name, source, shared, identity_id, stub in specs:
         values = {
             "workspace_id": workspace_id,
             "connection_id": connection_id,
@@ -101,6 +123,27 @@ async def upsert_directory(
             "identity_id": identity_id,
         }
         p_ins = insert(Principal).values(**values)
+        if stub:
+            found = (
+                await session.execute(
+                    p_ins.on_conflict_do_nothing(constraint="uq_principals_source").returning(
+                        Principal.id
+                    )
+                )
+            ).scalar_one_or_none()
+            principals[ref] = (
+                found
+                or (
+                    await session.execute(
+                        select(Principal.id).where(
+                            Principal.kind == ref.kind,
+                            Principal.provider == ref.provider,
+                            Principal.external_id == ref.external_id,
+                        )
+                    )
+                ).scalar_one()
+            )
+            continue
         refreshed = ("display_name", "source", "is_shared", "identity_id")
         p_upsert = p_ins.on_conflict_do_update(
             constraint="uq_principals_source",

@@ -14,6 +14,7 @@ from muse_api.routers import (
     connections,
     health,
     members,
+    oauth,
     search,
     waitlist,
     workspaces,
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(workspaces.router)
     app.include_router(members.router)
     app.include_router(connections.router)
+    app.include_router(oauth.router)
     app.include_router(search.router)
     app.include_router(answers.router)
     return app
