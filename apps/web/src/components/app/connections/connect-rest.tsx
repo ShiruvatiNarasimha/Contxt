@@ -1,42 +1,41 @@
 "use client"
 
-// One click to connect every recommended tool that isn’t connected yet, for when a demo
-// (or a new workspace) started with only a few. Each still goes through the same action
-// as the full connect flow, and lands in the audit log.
+// One click to connect every recommended tool that isn’t connected yet, for when a
+// workspace started with only a few. Each goes through the same API call as the full
+// connect flow (and lands in the audit log); only admins see it.
 import { useRouter } from "next/navigation"
 import { useTransition } from "react"
 import { toast } from "sonner"
 
-import { connectorById, halcyonTools } from "@/lib/demo/providers"
-import { setConnections } from "@/lib/demo/server-actions"
-import { addAudit } from "@/lib/demo/store"
+import { connectTools } from "@/lib/connections/actions"
+import { halcyonTools } from "@/lib/demo/providers"
 import { cn } from "@/lib/utils"
 
 import { ConnectorLogo } from "../common/logos"
-import { useAppSession } from "../shell/session-context"
+import { useAppSession, useIsAdmin } from "../shell/session-context"
 
 function useConnectRest() {
-  const { connected } = useAppSession()
+  const { connected, available, workspace } = useAppSession()
+  const isAdmin = useIsAdmin()
   const router = useRouter()
   const [pending, startTransition] = useTransition()
-  const missing = halcyonTools.filter((id) => !connected.includes(id))
+  const recommended = halcyonTools.filter((id) => available.includes(id))
+  const missing = isAdmin ? recommended.filter((id) => !connected.includes(id)) : []
   const connectRest = () =>
     startTransition(async () => {
-      await setConnections({ connect: missing })
-      for (const id of missing) {
-        addAudit({
-          actor: "tom",
-          verb: "connected",
-          object: connectorById[id].name,
-          category: "connection",
+      const { connected: done, failed } = await connectTools({
+        slug: workspace.slug,
+        providers: missing,
+      })
+      if (done.length) {
+        toast.success(`Connected ${done.length} ${done.length === 1 ? "tool" : "tools"}`, {
+          description: "Luno is reading them now, newest first.",
         })
       }
-      toast.success(`Connected ${missing.length} ${missing.length === 1 ? "tool" : "tools"}`, {
-        description: "Luno is reading them now, newest first.",
-      })
+      if (failed.length) toast.error(failed[0].error)
       router.refresh()
     })
-  return { missing, pending, connectRest }
+  return { missing, recommended, pending, connectRest }
 }
 
 export function ConnectRestButton({
@@ -65,7 +64,7 @@ export function ConnectRestButton({
 
 /** A quiet note under Ask when answers will be thin because tools are missing. */
 export function ConnectRestNotice({ className }: { className?: string }) {
-  const { missing } = useConnectRest()
+  const { missing, recommended } = useConnectRest()
   if (!missing.length) return null
   return (
     <div
@@ -85,8 +84,8 @@ export function ConnectRestNotice({ className }: { className?: string }) {
         ))}
       </span>
       <p className="min-w-0 flex-1 text-[13px] text-ink-2">
-        {missing.length} of {halcyonTools.length} recommended tools aren’t connected, so some
-        answers will be thin.
+        {missing.length} of {recommended.length} recommended tools aren’t connected, so some answers
+        will be thin.
       </p>
       <ConnectRestButton />
     </div>

@@ -5,13 +5,16 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 
-import { signIn } from "@/lib/demo/server-actions"
+import { signInDev, startSignIn } from "@/lib/auth/actions"
 import { cn } from "@/lib/utils"
 
 import { GoogleG, MicrosoftLogo } from "../app/common/logos"
 import { OAuthDialog, type Identity } from "./oauth-dialog"
 
 type Stage = "start" | "email-sent" | "sso"
+
+/** How this deployment signs people in (GET /v1/auth/config), or null if the API is down. */
+export type AuthMode = "dev" | "workos" | null
 
 const copy = {
   signup: {
@@ -39,28 +42,60 @@ function nameFromEmail(email: string) {
     .join(" ")
 }
 
-export function AuthPanel({ mode, next }: { mode: "signin" | "signup"; next?: string }) {
+export function AuthPanel({
+  mode,
+  auth,
+  next,
+  flash,
+}: {
+  mode: "signin" | "signup"
+  auth: AuthMode
+  next?: string
+  flash?: string
+}) {
   const router = useRouter()
   const [provider, setProvider] = useState<"google" | "microsoft" | null>(null)
   const [stage, setStage] = useState<Stage>("start")
   const [email, setEmail] = useState("")
   const [ssoEmail, setSsoEmail] = useState("")
   const [ssoMessage, setSsoMessage] = useState("")
-  const [error, setError] = useState("")
+  const [error, setError] = useState(
+    auth === null ? "Luno can’t be reached right now. Try again in a minute." : (flash ?? ""),
+  )
   const [pending, startTransition] = useTransition()
   const t = copy[mode]
+  const screen = mode === "signup" ? "sign-up" : "sign-in"
 
-  const complete = (identity: Identity, via: "google" | "microsoft" | "email") => {
+  // Dev mode: the simulated chooser and email link sign in whoever you say you are.
+  const complete = (identity: Identity) => {
     setError("")
     startTransition(async () => {
-      const result = await signIn({ ...identity, provider: via })
+      const result = await signInDev({ ...identity, next })
       if ("error" in result) {
         setProvider(null)
         setError(result.error)
         return
       }
-      router.push(next && result.next !== "/onboarding" ? next : result.next)
+      router.push(result.next)
     })
+  }
+
+  // WorkOS: the API builds the sign-in URL; this browser keeps the state and verifier.
+  const redirectTo = (via: "google" | "microsoft" | "email" | "sso", hint?: string) => {
+    setError("")
+    startTransition(async () => {
+      const result = await startSignIn({ provider: via, email: hint, screen, next })
+      if ("error" in result) {
+        setError(result.error)
+        return
+      }
+      window.location.assign(result.url)
+    })
+  }
+
+  const choose = (via: "google" | "microsoft") => {
+    if (auth === "workos") redirectTo(via)
+    else setProvider(via)
   }
 
   const sendLink = (event: React.FormEvent) => {
@@ -70,18 +105,24 @@ export function AuthPanel({ mode, next }: { mode: "signin" | "signup"; next?: st
       return
     }
     setError("")
-    setStage("email-sent")
+    if (auth === "workos") redirectTo("email", email.trim())
+    else setStage("email-sent")
   }
 
   const trySso = (event: React.FormEvent) => {
     event.preventDefault()
-    const domain = ssoEmail.split("@")[1]?.trim()
-    if (!domain) {
+    const address = ssoEmail.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
       setSsoMessage("Enter your work email.")
       return
     }
+    if (auth === "workos") {
+      // WorkOS routes the address to its company’s identity provider, if one is set up.
+      redirectTo("sso", address)
+      return
+    }
     setSsoMessage(
-      `Single sign-on isn’t set up for ${domain} yet. An admin can turn it on in Settings → Security. Until then, continue with Google or Microsoft.`,
+      `Single sign-on needs WorkOS. This deployment runs in dev mode, so continue with Google, Microsoft or email.`,
     )
   }
 
@@ -101,14 +142,14 @@ export function AuthPanel({ mode, next }: { mode: "signin" | "signup"; next?: st
         <button
           type="button"
           disabled={pending}
-          onClick={() => complete({ name: nameFromEmail(email), email: email.trim() }, "email")}
+          onClick={() => complete({ name: nameFromEmail(email), email: email.trim() })}
           className="mt-8 inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-ink text-[15px] font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {pending ? "Signing you in…" : "Open the sign-in link"}
           {!pending ? <ArrowRightIcon className="size-4" strokeWidth={2} /> : null}
         </button>
         <p className="mt-2 text-center font-mono text-[11px] text-ink-3">
-          Prototype: this stands in for the email.
+          Dev mode: this stands in for the email.
         </p>
         <button
           type="button"
@@ -147,9 +188,10 @@ export function AuthPanel({ mode, next }: { mode: "signin" | "signup"; next?: st
           />
           <button
             type="submit"
-            className="h-11 rounded-md bg-ink text-[15px] font-medium text-paper hover:opacity-90"
+            disabled={pending || auth === null}
+            className="h-11 rounded-md bg-ink text-[15px] font-medium text-paper hover:opacity-90 disabled:opacity-60"
           >
-            Continue with SSO
+            {pending ? "Opening your sign-in page…" : "Continue with SSO"}
           </button>
           {ssoMessage ? (
             <p
@@ -175,11 +217,11 @@ export function AuthPanel({ mode, next }: { mode: "signin" | "signup"; next?: st
       ) : (
         <>
           <div className="mt-8 grid gap-3">
-            <ProviderButton onClick={() => setProvider("google")} disabled={pending}>
+            <ProviderButton onClick={() => choose("google")} disabled={pending || auth === null}>
               <GoogleG className="size-[18px]" />
               Continue with Google
             </ProviderButton>
-            <ProviderButton onClick={() => setProvider("microsoft")} disabled={pending}>
+            <ProviderButton onClick={() => choose("microsoft")} disabled={pending || auth === null}>
               <MicrosoftLogo className="size-4" />
               Continue with Microsoft
             </ProviderButton>
@@ -212,10 +254,10 @@ export function AuthPanel({ mode, next }: { mode: "signin" | "signup"; next?: st
             />
             <button
               type="submit"
-              disabled={pending}
+              disabled={pending || auth === null}
               className="h-11 rounded-md bg-ink text-[15px] font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-60"
             >
-              Continue with email
+              {pending && auth === "workos" ? "Opening your sign-in page…" : "Continue with email"}
             </button>
             {error ? (
               <p id="auth-error" role="alert" className="text-[13px] text-destructive">
@@ -249,11 +291,13 @@ export function AuthPanel({ mode, next }: { mode: "signin" | "signup"; next?: st
         trains models on your data.
       </p>
 
-      <OAuthDialog
-        provider={provider}
-        onClose={() => setProvider(null)}
-        onComplete={(identity) => complete(identity, provider ?? "google")}
-      />
+      {auth === "dev" ? (
+        <OAuthDialog
+          provider={provider}
+          onClose={() => setProvider(null)}
+          onComplete={(identity) => complete(identity)}
+        />
+      ) : null}
     </div>
   )
 }

@@ -3,14 +3,15 @@ import type { Metadata } from "next"
 import { BriefsView } from "@/components/app/briefs/briefs-view"
 import { docMetaFor } from "@/lib/demo/doc-meta"
 import { commitments } from "@/lib/demo/knowledge"
-import { connectedIds, peopleFor, readSession } from "@/lib/demo/session"
+import { peopleFor, readSession } from "@/lib/demo/session"
 import { makeVisible } from "@/lib/demo/visible"
 
 export const metadata: Metadata = { title: "Briefs" }
 
-export default async function BriefsPage() {
-  const { session, connections } = await readSession()
-  const visible = makeVisible(connectedIds(connections))
+export default async function BriefsPage({ params }: PageProps<"/[workspace]/briefs">) {
+  const { workspace: slug } = await params
+  const { session, connected } = await readSession(slug)
+  const visible = makeVisible(connected)
   return (
     <BriefsView
       commitments={commitments.filter((c) => visible(c.source))}

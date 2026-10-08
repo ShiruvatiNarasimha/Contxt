@@ -1,48 +1,47 @@
-// Route guard (Next 16’s middleware). An optimistic check on the prototype’s session
-// cookies: signed-out visitors go to /signin, signed-in people without a workspace go
-// to onboarding, and the auth pages send signed-in people straight to Ask in their workspace.
-// Pages still check the session themselves; this only saves a render.
+// Route guard (Next 16’s middleware). An optimistic check on the sealed session cookie:
+// signed-out visitors go to /signin, signed-in people skip the auth pages. Pages still
+// ask the API — this only saves a render. Workspace membership is never decided here.
 //
 // Only page visits are redirected. Server Actions (and any other non-GET request) always
 // pass: redirecting one makes the browser re-send the POST to a page that can’t answer it,
-// which surfaces as “An unexpected response was received from the server.” That happens
-// whenever the cookies change under an open page (onboarding finished in another tab,
-// the Back button, a reset). The actions check the session themselves.
+// which surfaces as “An unexpected response was received from the server.”
 import { NextResponse, type NextRequest } from "next/server"
 
 import {
-  decode,
-  landingPath,
+  cookieOptions,
+  isSlug,
+  LAST_WORKSPACE_COOKIE,
   SESSION_COOKIE,
-  WORKSPACE_COOKIE,
-  type Session,
-  type Workspace,
-} from "@/lib/demo/session-shared"
+  unsealSession,
+} from "@/lib/server/seal"
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   if (request.method !== "GET" && request.method !== "HEAD") return NextResponse.next()
 
   const { pathname, search } = request.nextUrl
-  const session = decode<Session>(request.cookies.get(SESSION_COOKIE)?.value)
-  const workspace = decode<Workspace>(request.cookies.get(WORKSPACE_COOKIE)?.value)
+  const session = await unsealSession(request.cookies.get(SESSION_COOKIE)?.value)
   const to = (path: string) => NextResponse.redirect(new URL(path, request.url))
 
+  if (pathname.startsWith("/auth/")) return NextResponse.next()
+
   if (pathname === "/signin" || pathname === "/signup") {
-    if (session && workspace) return to(landingPath(workspace.slug))
-    if (session) return to("/onboarding")
-    return NextResponse.next()
+    // /auth/continue asks the API where this person belongs.
+    return session ? to("/auth/continue") : NextResponse.next()
   }
 
   if (pathname.startsWith("/onboarding")) {
-    if (!session) return to("/signup")
-    if (workspace) return to(landingPath(workspace.slug))
-    return NextResponse.next()
+    return session ? NextResponse.next() : to("/signup")
   }
 
   // Everything else this matcher sees is the product app: /<workspace>/…
   if (!session) return to(`/signin?next=${encodeURIComponent(pathname + search)}`)
-  if (!workspace) return to("/onboarding")
-  return NextResponse.next()
+
+  const response = NextResponse.next()
+  const slug = pathname.split("/")[1]
+  if (isSlug(slug) && request.cookies.get(LAST_WORKSPACE_COOKIE)?.value !== slug) {
+    response.cookies.set(LAST_WORKSPACE_COOKIE, slug, cookieOptions(60 * 60 * 24 * 365))
+  }
+  return response
 }
 
 export const config = {

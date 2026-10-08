@@ -14,6 +14,8 @@ always within each source’s permissions. The build plan is `docs/PLAN.md`.
 - `docs/` — `PLAN.md` (milestones + prompts), `architecture.md`, `llm.md`, `security.md`,
   `testing.md`, `operations.md`, `research/`.
 - `.claude/skills/frontend-developer/` — design system and UI rules; use it for any UI work.
+- `.claude/skills/backend-developer/` — the endpoint-by-endpoint loop, permission and tenancy
+  patterns, LLM layer, jobs, tests, evals; use it for any API work.
 
 ## Commands
 

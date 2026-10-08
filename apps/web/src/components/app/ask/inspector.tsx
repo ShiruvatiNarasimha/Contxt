@@ -7,8 +7,8 @@ import { CheckIcon, LockIcon, MinusIcon, XIcon } from "lucide-react"
 import { AnimatePresence, m } from "motion/react"
 import { useState } from "react"
 
-import { STAGE_TITLES, type InspectorLine, type ReaderView } from "@/lib/demo/engine/types"
-import type { LunoMessage } from "@/lib/demo/store"
+import type { LunoMessage } from "@/lib/answers/store"
+import { STAGE_TITLES, type InspectorLine, type ReaderView } from "@/lib/answers/types"
 import { fmtDate } from "@/lib/demo/time"
 import { cn } from "@/lib/utils"
 

@@ -5,12 +5,13 @@ import {
   CheckIcon,
   LockIcon,
   PauseIcon,
+  PlayIcon,
   RefreshCwIcon,
   Trash2Icon,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
+import { Suspense, useOptimistic, useState, useTransition } from "react"
 import { toast } from "sonner"
 
 import {
@@ -24,108 +25,101 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Switch } from "@/components/ui/switch"
-import { syncProgress, useNow } from "@/lib/demo/hooks"
+import { disconnectTool, setPaused, setStreamExcluded, syncTool } from "@/lib/connections/actions"
+import { count, stateLabel, stateOf } from "@/lib/connections/status"
 import type { Connector } from "@/lib/demo/providers"
-import { setConnections } from "@/lib/demo/server-actions"
-import { addAudit } from "@/lib/demo/store"
-import { ago, fmtDate, sinceMs } from "@/lib/demo/time"
 import { cn } from "@/lib/utils"
 
 import { LogoTile } from "../common/logos"
 import { PageBody, Panel, PanelHeader, Pill } from "../common/page"
-import { useAppSession } from "../shell/session-context"
+import { RelativeTime } from "../common/relative-time"
+import { useAppSession, useIsAdmin, type AppConnection } from "../shell/session-context"
 import { ConnectDialog } from "./connect-dialog"
+import { OAuthReturn } from "./oauth-return"
 import { SlackPreview, TeamsPreview } from "./surface-preview"
 
-const ACTIVITY: Partial<Record<Connector["id"], { at: string; text: string }[]>> = {
-  slack: [
-    { at: "2026-09-24T08:47", text: "Webhook · new message in #support, indexed in 3 s" },
-    {
-      at: "2026-09-22T16:40",
-      text: "Webhook · Dana Whitfield left #board-prep → her access rebuilt in 31 s",
-    },
-    {
-      at: "2026-09-18T14:02",
-      text: "Rate limited by Slack (conversations.history) → backed off 30 s, resumed from cursor",
-    },
-    { at: "2026-09-03T11:20", text: "Backfill finished · 212,480 threads in 19 channels" },
-  ],
-  teams: [
-    {
-      at: "2026-09-22T09:30",
-      text: "Webhook · reply in Pellam × Halcyon › Rollout, indexed in 1.8 min",
-    },
-    {
-      at: "2026-09-15T17:02",
-      text: "Meeting transcript · Pellam QBR (Sep 15) read and linked to Pellam",
-    },
-    {
-      at: "2026-09-08T12:40",
-      text: "First sync finished · 4 teams, 2 shared channels, 1,795 transcripts",
-    },
-    {
-      at: "2026-09-08T12:02",
-      text: "Shared channels mapped · 3 people from Pellam and Orbit Freight marked external",
-    },
-  ],
-  google: [
-    { at: "2026-09-24T09:04", text: "Gmail history sync · 118 mailboxes current" },
-    {
-      at: "2026-09-23T13:18",
-      text: "Drive changes · “FY27 plan” unshared from one person → removed from their answers in 2 min",
-    },
-    { at: "2026-09-23T00:00", text: "Gmail push watch renewed for 118 mailboxes" },
-  ],
-  linear: [
-    { at: "2026-09-24T08:31", text: "Webhook · ATL-224 created (by Luno, under a workspace rule)" },
-    { at: "2026-09-23T14:21", text: "Webhook · ATL-212 moved to In review" },
-  ],
-  github: [
-    {
-      at: "2026-09-23T21:40",
-      text: "Workflow run · settle-daily deploy failed on staging, then recovered at 22:05",
-    },
-    { at: "2026-09-23T15:30", text: "Webhook · PR #2226 merged" },
-  ],
-  notion: [{ at: "2026-09-24T09:00", text: "Poll · 12 pages changed since the last run" }],
-  hubspot: [{ at: "2026-09-23T11:15", text: "Poll · Acme — FY27 renewal moved to Contract sent" }],
+const VERBS: Record<string, string> = {
+  connected: "connected it",
+  disconnected: "disconnected it",
+  paused: "paused it",
+  resumed: "resumed it",
+  excluded: "left out",
+  included: "included",
 }
 
-export function ConnectionDetail({ connector }: { connector: Connector }) {
-  const { base, connections, workspace, user } = useAppSession()
+export function ConnectionDetail({
+  connector,
+  connection: conn,
+}: {
+  connector: Connector
+  connection: AppConnection | null
+}) {
+  const { base, workspace, user, available } = useAppSession()
+  const isAdmin = useIsAdmin()
   const router = useRouter()
-  const now = useNow()
-  const conn = connections[connector.id]
   const [confirm, setConfirm] = useState(false)
   const [connecting, setConnecting] = useState(false)
-  const [paused, setPaused] = useState(false)
   const [pending, startTransition] = useTransition()
-  const [included, setIncluded] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(connector.streams.map((s) => [s.name, s.state !== "excluded"])),
+  const [excluded, setExcluded] = useOptimistic(
+    Object.fromEntries((conn?.streams ?? []).map((s) => [s.key, s.status === "excluded"])),
+    (state, change: { key: string; excluded: boolean }) => ({
+      ...state,
+      [change.key]: change.excluded,
+    }),
   )
-  const p = conn ? syncProgress(conn.at, now) : 0
-  const syncing = Boolean(conn) && now > 0 && p < 1
+  const state = conn ? stateOf(conn) : null
+  const canConnect = isAdmin && available.includes(connector.id)
+  const slug = workspace.slug
+  const provider = connector.id
 
-  const disconnect = () => {
+  const run = (
+    work: () => Promise<{ ok: true } | { ok: false; error: string }>,
+    success?: () => void,
+  ) =>
     startTransition(async () => {
-      await setConnections({ disconnect: [connector.id] })
-      addAudit({
-        actor: "tom",
-        verb: "disconnected",
-        object: connector.name,
-        category: "connection",
-        detail: `Purged ${connector.documents.toLocaleString("en-US")} documents, their chunks, embeddings and raw payloads`,
-      })
-      toast.success(`${connector.name} disconnected`, {
-        description: `Purged ${connector.documents.toLocaleString("en-US")} documents and everything learned from them. Logged with counts.`,
-      })
-      router.push(`${base}/connections`)
+      const result = await work()
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      success?.()
       router.refresh()
     })
-  }
+
+  const disconnect = () =>
+    run(
+      () => disconnectTool({ slug, provider }),
+      () => {
+        toast.success(`${connector.name} disconnected`, {
+          description: `Everything read from it is being deleted: ${count(conn?.documents ?? 0, "document")} and their passages. Logged with counts.`,
+        })
+        router.push(`${base}/connections`)
+      },
+    )
+
+  const toggleStream = (key: string, label: string, include: boolean) =>
+    startTransition(async () => {
+      setExcluded({ key, excluded: !include })
+      const result = await setStreamExcluded({ slug, provider, stream: key, excluded: !include })
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      toast(include ? `${label} included` : `${label} left out`, {
+        description: include
+          ? "Luno reads it again from the start."
+          : "Nothing from it is fetched, and what was read is deleted.",
+      })
+      router.refresh()
+    })
+
+  const liveStreams = conn?.streams.filter((s) => s.status !== "excluded") ?? []
 
   return (
     <PageBody wide>
+      <Suspense>
+        <OAuthReturn name={connector.name} href={`${base}/connections/${connector.id}`} />
+      </Suspense>
       <Link
         href={`${base}/connections`}
         className="inline-flex items-center gap-1.5 text-[13px] text-ink-3 hover:text-ink"
@@ -135,17 +129,28 @@ export function ConnectionDetail({ connector }: { connector: Connector }) {
       </Link>
 
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-4">
           <LogoTile id={connector.id} size="lg" />
-          <div>
+          <div className="min-w-0">
             <h1 className="font-serif text-[2rem] leading-tight tracking-[-0.015em]">
               {connector.name}
             </h1>
             <p className="mt-0.5 text-[13px] text-ink-3">
               {conn ? (
                 <>
-                  Connected by {conn.by} · {sinceMs(now ? now - conn.at : 0)} ·{" "}
-                  {connector.sync === "webhooks" ? "live via webhooks" : "polled every 5 minutes"}
+                  Connected by {conn.connected_by ?? "someone who has left"}
+                  {conn.connected_at ? (
+                    <>
+                      {" "}
+                      · <RelativeTime iso={conn.connected_at} />
+                    </>
+                  ) : null}{" "}
+                  ·{" "}
+                  {conn.mode === "sample"
+                    ? "Halcyon sample company"
+                    : connector.sync === "webhooks"
+                      ? "live via webhooks"
+                      : "polled every 5 minutes"}
                 </>
               ) : (
                 connector.blurb
@@ -153,149 +158,200 @@ export function ConnectionDetail({ connector }: { connector: Connector }) {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {conn ? (
-            <>
+        {isAdmin ? (
+          <div className="flex flex-wrap gap-2">
+            {conn ? (
+              <>
+                <button
+                  type="button"
+                  disabled={pending || state === "paused"}
+                  onClick={() =>
+                    run(
+                      () => syncTool({ slug, provider }),
+                      () =>
+                        toast.success(`Syncing ${connector.name}`, {
+                          description: "Checking for anything new since the last run.",
+                        }),
+                    )
+                  }
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-rule-strong bg-paper-raised px-3 text-[13px] hover:border-ink-3 disabled:opacity-50"
+                >
+                  <RefreshCwIcon className="size-3.5" strokeWidth={1.75} />
+                  Sync now
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    const paused = state !== "paused"
+                    run(
+                      () => setPaused({ slug, provider, paused }),
+                      () =>
+                        toast(paused ? `${connector.name} paused` : `${connector.name} resumed`, {
+                          description: paused
+                            ? "What was read stays; nothing new is read."
+                            : "Catching up from where it stopped.",
+                        }),
+                    )
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-rule-strong bg-paper-raised px-3 text-[13px] hover:border-ink-3 disabled:opacity-50"
+                >
+                  {state === "paused" ? (
+                    <PlayIcon className="size-3.5" strokeWidth={1.75} />
+                  ) : (
+                    <PauseIcon className="size-3.5" strokeWidth={1.75} />
+                  )}
+                  {state === "paused" ? "Resume" : "Pause"}
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => setConfirm(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-[13px] text-signal hover:bg-signal-soft disabled:opacity-50"
+                >
+                  <Trash2Icon className="size-3.5" strokeWidth={1.75} />
+                  Disconnect
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
-                onClick={() => {
-                  addAudit({
-                    actor: "tom",
-                    verb: "synced",
-                    object: connector.name,
-                    category: "connection",
-                  })
-                  toast.success(`Syncing ${connector.name}`, {
-                    description: "Checking for anything new since the last event.",
-                  })
-                }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-rule-strong bg-paper-raised px-3 text-[13px] hover:border-ink-3"
+                disabled={!canConnect}
+                onClick={() => setConnecting(true)}
+                className="inline-flex h-9 items-center rounded-md bg-ink px-4 text-[13px] font-medium text-paper hover:opacity-90 disabled:opacity-40"
               >
-                <RefreshCwIcon className="size-3.5" strokeWidth={1.75} />
-                Sync now
+                Connect {connector.name}
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPaused((v) => !v)
-                  toast(paused ? `${connector.name} resumed` : `${connector.name} paused`, {
-                    description: paused
-                      ? "Catching up from the saved cursor."
-                      : "Existing data stays; nothing new is read.",
-                  })
-                }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-rule-strong bg-paper-raised px-3 text-[13px] hover:border-ink-3"
-              >
-                <PauseIcon className="size-3.5" strokeWidth={1.75} />
-                {paused ? "Resume" : "Pause"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirm(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-[13px] text-signal hover:bg-signal-soft"
-              >
-                <Trash2Icon className="size-3.5" strokeWidth={1.75} />
-                Disconnect
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              disabled={connector.comingSoon}
-              onClick={() => setConnecting(true)}
-              className="inline-flex h-9 items-center rounded-md bg-ink px-4 text-[13px] font-medium text-paper hover:opacity-90 disabled:opacity-40"
-            >
-              Connect {connector.name}
-            </button>
-          )}
-        </div>
+            )}
+          </div>
+        ) : null}
       </div>
+
+      {!conn && !canConnect ? (
+        <p className="mt-4 text-[13px] text-ink-3">
+          {!isAdmin
+            ? "Workspace admins connect tools."
+            : connector.comingSoon
+              ? `${connector.name} is coming soon.`
+              : workspace.sampleData
+                ? `The sample company doesn’t use ${connector.name}. Create a workspace for your own tools to connect it.`
+                : `${connector.name} isn’t set up on this deployment yet. An administrator needs to add its OAuth app.`}
+        </p>
+      ) : null}
 
       {conn ? (
         <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-4">
           {[
+            ["Status", stateLabel(conn)],
+            ["Documents read", conn.documents.toLocaleString("en-US")],
             [
-              "Status",
-              paused
-                ? "Paused"
-                : syncing
-                  ? `Reading history · ${Math.round(p * 100)}%`
-                  : "Up to date",
+              "Searchable passages",
+              conn.embedded < conn.passages
+                ? `${conn.embedded.toLocaleString("en-US")} of ${conn.passages.toLocaleString("en-US")}`
+                : conn.passages.toLocaleString("en-US"),
             ],
-            [
-              "Read so far",
-              `${Math.round(connector.documents * (syncing ? p : 1)).toLocaleString("en-US")} ${connector.short ?? connector.unit}`,
-            ],
-            ["Freshness (p95)", connector.lag],
-            [
-              "Sync",
-              connector.sync === "webhooks" ? "Webhooks + hourly reconcile" : "Polling every 5 min",
-            ],
+            ["Last synced", conn.last_synced_at],
           ].map(([k, v]) => (
             <div key={k} className="bg-paper-raised px-4 py-3.5">
               <dt className="text-xs text-ink-3">{k}</dt>
               <dd
                 className={cn(
-                  "mt-1 text-[15px] font-semibold",
-                  k === "Status" && syncing && "text-signal",
+                  "mt-1 text-[15px] font-semibold tabular-nums",
+                  k === "Status" && (state === "reading" || state === "failing") && "text-signal",
                 )}
               >
-                {v}
+                {k === "Last synced" ? v ? <RelativeTime iso={v} /> : "Not yet" : v}
               </dd>
             </div>
           ))}
         </dl>
       ) : null}
 
+      {state === "failing" && conn?.last_error ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-lg border border-signal/30 bg-signal-soft px-4 py-3 text-[13px] text-signal"
+        >
+          {conn.last_error}
+        </p>
+      ) : null}
+
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-6">
-          {connector.streams.length ? (
+          {conn?.streams.length ? (
             <Panel>
               <PanelHeader
                 title="What Luno reads"
-                meta={`${connector.streams.filter((s) => s.state !== "never" && included[s.name]).length} included`}
+                meta={`${count(liveStreams.length, "place")} included`}
               />
               <ul className="divide-y divide-rule">
-                {connector.streams.map((s) => (
-                  <li key={s.name} className="flex items-center gap-3 px-4 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium">{s.name}</p>
-                      <p className="truncate text-xs text-ink-3">
-                        {s.detail}
-                        {s.note ? ` · ${s.note}` : ""}
-                      </p>
-                    </div>
-                    <span className="hidden shrink-0 font-mono text-[11px] text-ink-3 tabular-nums sm:inline">
-                      {s.count ? `${s.count.toLocaleString("en-US")} ${s.unit}` : ""}
-                      {s.last ? ` · ${ago(s.last)}` : ""}
-                    </span>
-                    {s.state === "never" ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] text-ink-3">
+                {conn.streams.map((s) => {
+                  const off = excluded[s.key] ?? s.status === "excluded"
+                  const busy = !off && (s.status === "pending" || s.status === "running")
+                  return (
+                    <li key={s.key} className="flex items-center gap-3 px-4 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-2 truncate text-[13px] font-medium">
+                          {busy ? (
+                            <span className="live-dot size-1.5 shrink-0 rounded-full bg-signal text-signal" />
+                          ) : null}
+                          <span className="truncate">{s.label}</span>
+                        </p>
+                        <p
+                          className={cn(
+                            "truncate text-xs",
+                            s.status === "error" ? "text-signal" : "text-ink-3",
+                          )}
+                        >
+                          {s.status === "error"
+                            ? (s.last_error ?? "Reading this stopped")
+                            : off
+                              ? "Left out · never fetched"
+                              : s.detail}
+                        </p>
+                      </div>
+                      <span className="hidden shrink-0 font-mono text-[11px] text-ink-3 tabular-nums sm:inline">
+                        {off ? null : count(s.documents, "document")}
+                        {!off && s.last_run_at ? (
+                          <>
+                            {" · "}
+                            <RelativeTime iso={s.last_run_at} />
+                          </>
+                        ) : null}
+                      </span>
+                      {s.excludable && isAdmin ? (
+                        <Switch
+                          checked={!off}
+                          disabled={pending}
+                          aria-label={`Read ${s.label}`}
+                          onCheckedChange={(v) => toggleStream(s.key, s.label, v)}
+                        />
+                      ) : !s.excludable ? (
+                        <span
+                          className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] text-ink-3"
+                          title="Read with each person’s own access; can’t be left out on its own"
+                        >
+                          <LockIcon className="size-3" strokeWidth={2} />
+                          Per person
+                        </span>
+                      ) : null}
+                    </li>
+                  )
+                })}
+                {connector.streams
+                  .filter((s) => s.state === "never")
+                  .map((s) => (
+                    <li
+                      key={s.name}
+                      className="flex items-center gap-3 bg-paper px-4 py-2.5 text-[13px] text-ink-3"
+                    >
+                      <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px]">
                         <LockIcon className="size-3" strokeWidth={2} />
                         Never read
                       </span>
-                    ) : (
-                      <Switch
-                        checked={included[s.name]}
-                        aria-label={`Include ${s.name}`}
-                        onCheckedChange={(v) => {
-                          setIncluded((m) => ({ ...m, [s.name]: v }))
-                          addAudit({
-                            actor: "tom",
-                            verb: v ? "included" : "excluded",
-                            object: `${s.name} (${connector.name})`,
-                            category: "access",
-                          })
-                          toast(v ? `${s.name} included` : `${s.name} excluded`, {
-                            description: v
-                              ? "Luno starts reading it now."
-                              : "Nothing from it is fetched, and what was read is purged.",
-                          })
-                        }}
-                      />
-                    )}
-                  </li>
-                ))}
+                    </li>
+                  ))}
               </ul>
             </Panel>
           ) : null}
@@ -353,27 +409,23 @@ export function ConnectionDetail({ connector }: { connector: Connector }) {
             </ul>
           </Panel>
 
-          {conn ? (
+          {conn?.activity?.length ? (
             <Panel>
               <PanelHeader title="Recent activity" />
               <ul className="divide-y divide-rule">
-                {(ACTIVITY[connector.id] ?? []).map((e) => (
+                {(conn.activity ?? []).map((e) => (
                   <li
-                    key={e.at + e.text}
+                    key={`${e.at}-${e.action}-${e.target}`}
                     className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-3 px-4 py-2.5 text-xs"
                   >
-                    <span className="font-mono text-[11px] text-ink-3">
-                      {fmtDate(e.at).split(", ")[1]}
+                    <RelativeTime iso={e.at} className="font-mono text-[11px] text-ink-3" />
+                    <span className="min-w-0 text-ink-2">
+                      {e.actor} {VERBS[e.action] ?? e.action}
+                      {e.action === "excluded" || e.action === "included" ? ` ${e.target}` : ""}
+                      {e.detail ? <span className="block text-ink-3">{e.detail}</span> : null}
                     </span>
-                    <span className="text-ink-2">{e.text}</span>
                   </li>
                 ))}
-                <li className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-3 px-4 py-2.5 text-xs">
-                  <span className="font-mono text-[11px] text-ink-3">
-                    {sinceMs(now ? now - conn.at : 0)}
-                  </span>
-                  <span className="text-ink-2">Connected by {conn.by}</span>
-                </li>
               </ul>
             </Panel>
           ) : null}
@@ -385,10 +437,10 @@ export function ConnectionDetail({ connector }: { connector: Connector }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect {connector.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Luno deletes everything it learned from {connector.name}:{" "}
-              {connector.documents.toLocaleString("en-US")} documents, their chunks and embeddings,
-              facts that only they supported, and the raw payloads. The purge is written to the
-              audit log with counts.
+              Luno stops using {connector.name} at once and deletes everything it read from it:{" "}
+              {count(conn?.documents ?? 0, "document")} and {count(conn?.passages ?? 0, "passage")},
+              with their embeddings. The purge is written to the audit log with counts. You can
+              connect it again later.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -398,7 +450,7 @@ export function ConnectionDetail({ connector }: { connector: Connector }) {
               onClick={disconnect}
               className="bg-destructive text-white hover:bg-destructive/90"
             >
-              Disconnect and purge
+              Disconnect and delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -406,18 +458,13 @@ export function ConnectionDetail({ connector }: { connector: Connector }) {
 
       <ConnectDialog
         connector={connecting ? connector : null}
+        slug={slug}
         workspaceName={workspace.name}
         userEmail={user.email}
+        sample={workspace.sampleData}
+        connection={conn ?? undefined}
         onClose={() => setConnecting(false)}
-        onConnected={() => {
-          addAudit({
-            actor: "tom",
-            verb: "connected",
-            object: connector.name,
-            category: "connection",
-          })
-          router.refresh()
-        }}
+        onConnected={() => router.refresh()}
       />
     </PageBody>
   )

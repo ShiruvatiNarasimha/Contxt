@@ -8,7 +8,6 @@ import {
   MessageSquareIcon,
   MoonIcon,
   PlusIcon,
-  RotateCcwIcon,
   SlidersHorizontalIcon,
   SunIcon,
   UserPlusIcon,
@@ -17,16 +16,6 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,12 +40,11 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { useLiveActions } from "@/lib/demo/actions-client"
-import { syncProgress, useNow } from "@/lib/demo/hooks"
 import { conflicts } from "@/lib/demo/knowledge"
-import { MEMBER_COUNT } from "@/lib/demo/people"
-import { connectorById } from "@/lib/demo/providers"
-import { resetDemo, signOut } from "@/lib/demo/server-actions"
-import { resetStore, setState, useStore } from "@/lib/demo/store"
+import { signOut } from "@/lib/auth/actions"
+import { avatarFor } from "@/lib/people"
+import { useRecentConversations } from "@/lib/answers/recent"
+import { setState, useStore } from "@/lib/demo/store"
 import { cn } from "@/lib/utils"
 
 import { Avatar, LunoMark } from "../common/person"
@@ -65,10 +53,11 @@ import { useAppSession } from "./session-context"
 import { ShortcutsDialog } from "./shortcuts"
 
 export function AppSidebar() {
-  const { base } = useAppSession()
+  const session = useAppSession()
+  const { base } = session
   const pathname = usePathname()
   const { setOpenMobile } = useSidebar()
-  const conversations = useStore((s) => s.conversations)
+  const conversations = useRecentConversations(session.conversations)
   const actions = useLiveActions()
   const conflictState = useStore((s) => s.conflicts)
 
@@ -192,9 +181,17 @@ export function AppSidebar() {
   )
 }
 
+const PLAN_LABEL: Record<string, string> = {
+  trial: "Trial",
+  team: "Team",
+  business: "Business",
+  enterprise: "Enterprise",
+}
+
 function WorkspaceSwitcher() {
-  const { workspace, base } = useAppSession()
+  const { workspace, workspaces, memberCount, base } = useAppSession()
   const router = useRouter()
+  const people = memberCount === 1 ? "1 person" : `${memberCount} people`
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -210,7 +207,8 @@ function WorkspaceSwitcher() {
               <span className="grid min-w-0 flex-1 leading-tight">
                 <span className="truncate text-[13px] font-semibold">{workspace.name}</span>
                 <span className="truncate font-mono text-[10px] text-ink-3">
-                  Business · {MEMBER_COUNT} people
+                  {workspace.sampleData ? "Sample data" : (PLAN_LABEL[workspace.plan] ?? "Trial")} ·{" "}
+                  {people}
                 </span>
               </span>
               <ChevronsUpDownIcon className="ml-auto size-3.5 text-ink-3" />
@@ -220,19 +218,30 @@ function WorkspaceSwitcher() {
             <DropdownMenuLabel className="font-mono text-[10px] tracking-[0.08em] text-ink-3 uppercase">
               Workspaces
             </DropdownMenuLabel>
-            <DropdownMenuItem className="gap-2.5">
-              <span className="inline-flex size-6 items-center justify-center rounded-md bg-ink font-serif text-[13px] text-paper">
-                {workspace.name.charAt(0).toUpperCase()}
-              </span>
-              <span className="grid flex-1 leading-tight">
-                <span className="text-[13px] font-medium">{workspace.name}</span>
-                <span className="font-mono text-[10px] text-ink-3">
-                  luno.so/{workspace.slug} · {workspace.region.toUpperCase()}
+            {workspaces.map((w) => (
+              <DropdownMenuItem
+                key={w.id}
+                className="gap-2.5"
+                onSelect={() => {
+                  if (w.slug !== workspace.slug) router.push(`/${w.slug}/ask`)
+                }}
+              >
+                <span className="inline-flex size-6 items-center justify-center rounded-md bg-ink font-serif text-[13px] text-paper">
+                  {w.name.charAt(0).toUpperCase()}
                 </span>
-              </span>
-              <CheckIcon className="size-4" />
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled className="gap-2.5 text-[13px]">
+                <span className="grid min-w-0 flex-1 leading-tight">
+                  <span className="truncate text-[13px] font-medium">{w.name}</span>
+                  <span className="truncate font-mono text-[10px] text-ink-3">
+                    luno.so/{w.slug} · {w.region.toUpperCase()}
+                  </span>
+                </span>
+                {w.slug === workspace.slug ? <CheckIcon className="size-4" /> : null}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem
+              className="gap-2.5 text-[13px]"
+              onSelect={() => router.push("/onboarding?new=1")}
+            >
               <PlusIcon className="size-4" />
               Create a workspace
             </DropdownMenuItem>
@@ -260,28 +269,33 @@ function WorkspaceSwitcher() {
 
 function SyncStatus() {
   const { connections, base } = useAppSession()
-  const now = useNow()
-  const syncing = Object.entries(connections)
-    .map(([id, c]) => ({ id: id as keyof typeof connectorById, p: syncProgress(c?.at ?? 0, now) }))
-    .filter((x) => connectorById[x.id] && x.p < 1 && now > 0)
-  const count = Object.keys(connections).length
+  const list = Object.values(connections).filter((c) => c !== undefined)
+  const failing = list.find((c) => c.status === "error")
+  const syncing = list.find((c) => c.syncing)
 
   return (
     <Link
-      href={`${base}/connections`}
+      href={failing ? `${base}/connections/${failing.provider}` : `${base}/connections`}
       className="flex items-center gap-2 rounded-md px-2 py-1.5 font-mono text-[11px] text-ink-3 transition-colors group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-ink"
     >
-      {syncing.length ? (
+      {failing ? (
+        <>
+          <span className="size-1.5 shrink-0 rounded-full bg-signal" />
+          <span className="truncate">{failing.name} needs attention</span>
+        </>
+      ) : syncing ? (
         <>
           <span className="live-dot size-1.5 shrink-0 rounded-full bg-signal text-signal" />
           <span className="truncate">
-            Reading {connectorById[syncing[0].id].name} · {Math.round(syncing[0].p * 100)}%
+            Reading {syncing.name} · {Math.round(syncing.progress * 100)}%
           </span>
         </>
-      ) : count ? (
+      ) : list.length ? (
         <>
           <span className="size-1.5 shrink-0 rounded-full bg-ok" />
-          <span className="truncate">Up to date · {count} tools</span>
+          <span className="truncate">
+            Up to date · {list.length} {list.length === 1 ? "tool" : "tools"}
+          </span>
         </>
       ) : (
         <>
@@ -293,13 +307,14 @@ function SyncStatus() {
   )
 }
 
+const ROLE_LABEL = { owner: "Owner", admin: "Admin", member: "Member" } as const
+
 function UserMenu() {
-  const { user, people, base } = useAppSession()
-  const me = people.tom
+  const { user, workspace, base } = useAppSession()
+  const me = avatarFor(user)
   const theme = useStore((s) => s.theme)
   const router = useRouter()
   const [shortcuts, setShortcuts] = useState(false)
-  const [confirmReset, setConfirmReset] = useState(false)
 
   return (
     <>
@@ -322,7 +337,10 @@ function UserMenu() {
             <DropdownMenuContent side="top" align="start" className="w-60">
               <DropdownMenuLabel className="grid leading-tight">
                 <span className="text-[13px]">{me.name}</span>
-                <span className="text-[11px] font-normal text-ink-3">{me.role} · Owner</span>
+                <span className="text-[11px] font-normal text-ink-3">
+                  {workspace.title ? `${workspace.title} · ` : ""}
+                  {ROLE_LABEL[workspace.role]}
+                </span>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -350,10 +368,6 @@ function UserMenu() {
                 Keyboard shortcuts
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-[13px]" onSelect={() => setConfirmReset(true)}>
-                <RotateCcwIcon className="size-4" />
-                Reset the demo
-              </DropdownMenuItem>
               <form action={signOut}>
                 <DropdownMenuItem asChild className="w-full text-[13px]">
                   <button type="submit">
@@ -368,29 +382,6 @@ function UserMenu() {
       </SidebarMenu>
 
       <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
-
-      <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Start the demo over?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This signs you out and forgets the workspace, its connections, your conversations and
-              every approval you made, so the next person sees it fresh.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                resetStore()
-                void resetDemo()
-              }}
-            >
-              Reset
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   )
 }

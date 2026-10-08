@@ -1,7 +1,8 @@
 "use client"
 
-import { SearchIcon, UserPlusIcon } from "lucide-react"
-import { useState } from "react"
+import { SearchIcon, UserPlusIcon, XIcon } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useState, useTransition } from "react"
 import { toast } from "sonner"
 
 import {
@@ -11,14 +12,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { internalIds, MEMBER_COUNT, type WorkspaceRole } from "@/lib/demo/people"
-import { addAudit, demoNow, setState, useStore } from "@/lib/demo/store"
-import { ago } from "@/lib/demo/time"
+import type { Schemas } from "@/lib/api/types"
+import { avatarFor } from "@/lib/people"
 import { cn } from "@/lib/utils"
+import { changeRole, inviteMembers, revokeInvitation } from "@/lib/workspaces/actions"
 
 import { Pill } from "../common/page"
 import { Avatar } from "../common/person"
-import { useAppSession } from "../shell/session-context"
+import { RelativeTime } from "../common/relative-time"
+import { useAppSession, useIsAdmin, type WorkspaceRole } from "../shell/session-context"
 import { fieldClass, SettingsHeader } from "./section"
 
 const ROLE_LABEL: Record<WorkspaceRole, string> = {
@@ -27,65 +29,116 @@ const ROLE_LABEL: Record<WorkspaceRole, string> = {
   member: "Member",
 }
 
-export function MembersSettings() {
-  const { people } = useAppSession()
-  const invites = useStore((s) => s.invites)
+type Member = Schemas["MemberOut"]
+type Invitation = Schemas["InvitationOut"]
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+export function MembersSettings({
+  members,
+  invitations,
+}: {
+  members: Member[]
+  invitations: Invitation[]
+}) {
+  const { user, workspace } = useAppSession()
+  const canManage = useIsAdmin()
+  const router = useRouter()
   const [query, setQuery] = useState("")
-  const [roles, setRoles] = useState<Record<string, WorkspaceRole>>({})
   const [open, setOpen] = useState(false)
   const [emails, setEmails] = useState("")
-  const [role, setRole] = useState<WorkspaceRole>("member")
+  const [role, setRole] = useState<"member" | "admin">("member")
+  const [pending, startTransition] = useTransition()
 
-  const list = internalIds
-    .map((id) => people[id])
-    .filter(
-      (p) =>
-        !query ||
-        `${p.name} ${p.email} ${p.role} ${p.team}`.toLowerCase().includes(query.toLowerCase()),
-    )
+  const active = members.filter((m) => m.status === "active")
+  const list = active.filter(
+    (m) =>
+      !query || `${m.name} ${m.email} ${m.title ?? ""}`.toLowerCase().includes(query.toLowerCase()),
+  )
 
   const invite = (e: React.FormEvent) => {
     e.preventDefault()
     const found = emails
       .split(/[\s,;]+/)
       .map((x) => x.trim())
-      .filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))
+      .filter((x) => EMAIL.test(x))
     if (!found.length) {
       toast.error("Add at least one email address.")
       return
     }
-    setState((s) => ({
-      ...s,
-      invites: [...found.map((email) => ({ email, role, at: demoNow() })), ...s.invites],
-    }))
-    for (const email of found)
-      addAudit({
-        actor: "tom",
-        verb: "invited",
-        object: `${email} as ${ROLE_LABEL[role].toLowerCase()}`,
-        category: "admin",
-      })
-    toast.success(`Invited ${found.length} ${found.length === 1 ? "person" : "people"}`, {
-      description: "They’ll get an email to sign in with SSO.",
+    startTransition(async () => {
+      const result = await inviteMembers({ slug: workspace.slug, emails: found, role })
+      if ("error" in result) {
+        toast.error(result.error)
+        return
+      }
+      const skipped = [
+        result.alreadyMembers.length
+          ? `${plural(result.alreadyMembers.length, "person is", "people are")} already here`
+          : "",
+        result.alreadyInvited.length
+          ? `${plural(result.alreadyInvited.length, "was", "were")} already invited`
+          : "",
+      ].filter(Boolean)
+      if (result.invited.length) {
+        toast.success(`Invited ${plural(result.invited.length, "person", "people")}`, {
+          description:
+            skipped.join(" · ") ||
+            "They join the moment they sign in with that address. We sent each an email.",
+        })
+      } else {
+        toast.message("No new invitations", { description: skipped.join(" · ") })
+      }
+      setEmails("")
+      setOpen(false)
+      router.refresh()
     })
-    setEmails("")
-    setOpen(false)
+  }
+
+  const setMemberRole = (m: Member, next: "admin" | "member") => {
+    startTransition(async () => {
+      const result = await changeRole({ slug: workspace.slug, userId: m.user_id, role: next })
+      if ("error" in result) {
+        toast.error(result.error)
+        return
+      }
+      toast.success(`${m.name.split(" ")[0]} is now ${next === "admin" ? "an admin" : "a member"}`)
+      router.refresh()
+    })
+  }
+
+  const revoke = (invitation: Invitation) => {
+    startTransition(async () => {
+      const result = await revokeInvitation({ slug: workspace.slug, id: invitation.id })
+      if ("error" in result) {
+        toast.error(result.error)
+        return
+      }
+      toast.success("Invitation revoked", { description: invitation.email })
+      router.refresh()
+    })
   }
 
   return (
     <div>
       <SettingsHeader
         title="Members"
-        description={`${MEMBER_COUNT} people${invites.length ? ` and ${invites.length} invited` : ""}. Roles control workspace settings only; what each person can see always comes from the tools themselves.`}
+        description={`${plural(active.length, "person", "people")}${invitations.length ? ` and ${invitations.length} invited` : ""}. Roles control workspace settings only; what each person can see always comes from the tools themselves.`}
         actions={
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-ink px-3 text-[13px] font-medium text-paper hover:opacity-90"
-          >
-            <UserPlusIcon className="size-3.5" strokeWidth={2} />
-            Invite people
-          </button>
+          canManage ? (
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-ink px-3 text-[13px] font-medium text-paper hover:opacity-90"
+            >
+              <UserPlusIcon className="size-3.5" strokeWidth={2} />
+              Invite people
+            </button>
+          ) : null
         }
       />
       <div className="mt-5 flex h-9 items-center gap-2 rounded-md border border-rule-strong bg-paper-raised px-3 focus-within:border-ink-3">
@@ -104,14 +157,14 @@ export function MembersSettings() {
           <thead>
             <tr className="border-b border-rule text-left text-xs text-ink-3">
               <th className="px-4 py-2.5 font-medium">Name</th>
-              <th className="px-4 py-2.5 font-medium">Team</th>
+              <th className="px-4 py-2.5 font-medium">Title</th>
               <th className="px-4 py-2.5 font-medium">Last active</th>
               <th className="px-4 py-2.5 font-medium">Role</th>
             </tr>
           </thead>
           <tbody>
-            {invites.map((i) => (
-              <tr key={i.email} className="border-b border-rule">
+            {invitations.map((i) => (
+              <tr key={i.id} className="border-b border-rule">
                 <td className="px-4 py-2.5">
                   <p className="text-ink-2">{i.email}</p>
                 </td>
@@ -119,54 +172,59 @@ export function MembersSettings() {
                 <td className="px-4 py-2.5">
                   <Pill tone="neutral">Invited</Pill>
                 </td>
-                <td className="px-4 py-2.5 text-ink-2">{ROLE_LABEL[i.role]}</td>
+                <td className="px-4 py-2.5 text-ink-2">
+                  <span className="inline-flex items-center gap-2">
+                    {ROLE_LABEL[i.role]}
+                    {canManage ? (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => revoke(i)}
+                        aria-label={`Revoke the invitation for ${i.email}`}
+                        className="inline-flex size-6 items-center justify-center rounded text-ink-3 hover:bg-paper-sunken hover:text-ink"
+                      >
+                        <XIcon className="size-3.5" strokeWidth={2} />
+                      </button>
+                    ) : null}
+                  </span>
+                </td>
               </tr>
             ))}
-            {list.map((p) => {
-              const current = roles[p.id] ?? p.access
+            {list.map((m) => {
+              const me = m.user_id === user.id
               return (
-                <tr key={p.id} className="border-b border-rule last:border-b-0">
+                <tr key={m.user_id} className="border-b border-rule last:border-b-0">
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-2.5">
-                      <Avatar person={p} size="md" />
+                      <Avatar person={avatarFor({ id: m.user_id, name: m.name })} size="md" />
                       <div className="min-w-0">
                         <p className="truncate font-medium">
-                          {p.name}{" "}
-                          {p.id === "tom" ? (
-                            <span className="font-normal text-ink-3">(you)</span>
-                          ) : null}
+                          {m.name}{" "}
+                          {me ? <span className="font-normal text-ink-3">(you)</span> : null}
                         </p>
-                        <p className="truncate text-xs text-ink-3">{p.email}</p>
+                        <p className="truncate text-xs text-ink-3">{m.email}</p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-2.5 text-ink-2">
-                    {p.team}
-                    <span className="block text-xs text-ink-3">{p.role}</span>
-                  </td>
+                  <td className="px-4 py-2.5 text-ink-2">{m.title ?? "—"}</td>
                   <td className="px-4 py-2.5 text-xs text-ink-3">
-                    {p.id === "tom" ? "Now" : ago(p.lastActive)}
+                    {me ? (
+                      "Now"
+                    ) : m.last_active_at ? (
+                      <RelativeTime iso={m.last_active_at} />
+                    ) : (
+                      "Not yet"
+                    )}
                   </td>
                   <td className="px-4 py-2.5">
-                    {current === "owner" ? (
-                      <span className="text-ink-2">Owner</span>
+                    {m.role === "owner" || !canManage ? (
+                      <span className="text-ink-2">{ROLE_LABEL[m.role]}</span>
                     ) : (
                       <select
-                        value={current}
-                        aria-label={`Role for ${p.name}`}
-                        onChange={(e) => {
-                          const v = e.target.value as WorkspaceRole
-                          setRoles((r) => ({ ...r, [p.id]: v }))
-                          addAudit({
-                            actor: "tom",
-                            verb: "changed role of",
-                            object: `${p.name} to ${ROLE_LABEL[v].toLowerCase()}`,
-                            category: "admin",
-                          })
-                          toast.success(
-                            `${p.name.split(" ")[0]} is now ${ROLE_LABEL[v].toLowerCase() === "admin" ? "an admin" : "a member"}`,
-                          )
-                        }}
+                        value={m.role}
+                        disabled={pending}
+                        aria-label={`Role for ${m.name}`}
+                        onChange={(e) => setMemberRole(m, e.target.value as "admin" | "member")}
                         className={cn(fieldClass, "h-8 w-28")}
                       >
                         <option value="admin">Admin</option>
@@ -181,7 +239,9 @@ export function MembersSettings() {
         </table>
       </div>
       <p className="mt-3 font-mono text-[11px] text-ink-3">
-        Showing {list.length} of {MEMBER_COUNT}. The rest are synced from your directory.
+        {query
+          ? `Showing ${list.length} of ${active.length}.`
+          : "People join when they sign in with an invited address."}
       </p>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -189,7 +249,8 @@ export function MembersSettings() {
           <DialogHeader>
             <DialogTitle className="font-serif text-2xl font-normal">Invite people</DialogTitle>
             <DialogDescription>
-              They’ll sign in with your SSO. Each person connects their own email.
+              Each person gets an email and joins when they sign in with that address. They connect
+              their own email and calendar.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={invite} className="grid gap-3">
@@ -199,7 +260,7 @@ export function MembersSettings() {
                 value={emails}
                 onChange={(e) => setEmails(e.target.value)}
                 rows={3}
-                placeholder="name@halcyon.io, another@halcyon.io"
+                placeholder="name@company.com, another@company.com"
                 className="rounded-md border border-rule-strong bg-paper-raised px-3 py-2 text-[13px] font-normal outline-none focus-visible:border-ink"
               />
             </label>
@@ -207,7 +268,7 @@ export function MembersSettings() {
               Role
               <select
                 value={role}
-                onChange={(e) => setRole(e.target.value as WorkspaceRole)}
+                onChange={(e) => setRole(e.target.value as "member" | "admin")}
                 className={fieldClass}
               >
                 <option value="member">Member</option>
@@ -216,9 +277,10 @@ export function MembersSettings() {
             </label>
             <button
               type="submit"
-              className="mt-2 h-9 rounded-md bg-ink text-[13px] font-medium text-paper hover:opacity-90"
+              disabled={pending}
+              className="mt-2 h-9 rounded-md bg-ink text-[13px] font-medium text-paper hover:opacity-90 disabled:opacity-60"
             >
-              Send invites
+              {pending ? "Sending…" : "Send invites"}
             </button>
           </form>
         </DialogContent>

@@ -7,6 +7,8 @@ import { usePathname } from "next/navigation"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import { useRecentConversations } from "@/lib/answers/recent"
+import { useLiveConversations } from "@/lib/answers/store"
 import { entityById } from "@/lib/demo/knowledge"
 import { connectorById, type ConnectorId } from "@/lib/demo/providers"
 import { setState, useStore } from "@/lib/demo/store"
@@ -22,9 +24,11 @@ export function openCommandMenu() {
 }
 
 export function AppHeader() {
-  const { base, workspace } = useAppSession()
+  const session = useAppSession()
+  const { base, workspace } = session
   const pathname = usePathname()
-  const conversations = useStore((s) => s.conversations)
+  const live = useLiveConversations()
+  const conversations = useRecentConversations(session.conversations)
   const parts = pathname.slice(base.length).split("/").filter(Boolean)
 
   const crumbs: { label: string; href: string }[] = []
@@ -35,7 +39,9 @@ export function AppHeader() {
     let label = SECTION_TITLES[part] ?? part
     if (parent === "knowledge") label = entityById[part]?.name ?? decodeURIComponent(part)
     if (parent === "connections") label = connectorById[part as ConnectorId]?.name ?? part
-    if (parent === "ask") label = conversations.find((c) => c.id === part)?.title ?? "Conversation"
+    if (parent === "ask") {
+      label = live[part]?.title ?? conversations.find((c) => c.id === part)?.title ?? "Conversation"
+    }
     crumbs.push({ label, href })
   })
 

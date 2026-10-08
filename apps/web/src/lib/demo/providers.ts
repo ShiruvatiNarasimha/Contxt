@@ -122,14 +122,18 @@ export const connectors: Connector[] = [
     vendor: "Slack Technologies",
     category: "Communication",
     blurb: "Channels and threads. Luno answers when you mention it.",
-    reads: ["Public channels", "Private channels Luno is added to", "Threads, edits and deletions"],
+    reads: [
+      "Channels Luno is added to, public or private",
+      "Threads, edits and deletions",
+      "People’s names and emails, to match them to Luno accounts",
+    ],
     permissions:
-      "Each channel becomes a group with its exact membership. Public channels are open to everyone in the workspace. Direct messages between people are never read.",
+      "Each channel becomes a group with its exact membership: what’s said there is open to the people in it, and answers in a channel use only what everyone there can open. Direct messages between people are never read.",
     consent: "slack",
     scopes: [
       {
         label: "View messages and other content",
-        detail: "in public channels and channels Luno is added to",
+        detail: "in channels Luno is added to",
       },
       { label: "View basic information about channels", detail: "names, topics, members" },
       { label: "View people in the workspace", detail: "names and email addresses" },
@@ -781,6 +785,10 @@ export const connectorById = Object.fromEntries(connectors.map((c) => [c.id, c])
 >
 
 /** Tools Halcyon actually uses: connecting these brings their data in. */
+export function isConnectorId(id: string): id is ConnectorId {
+  return Object.hasOwn(connectorById, id)
+}
+
 export const halcyonTools: ConnectorId[] = [
   "slack",
   "google",

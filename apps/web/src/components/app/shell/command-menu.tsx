@@ -5,6 +5,7 @@ import {
   MessageSquareIcon,
   MoonIcon,
   PlugIcon,
+  SearchIcon,
   UserPlusIcon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -21,7 +22,8 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { entities } from "@/lib/demo/knowledge"
 import { connectors } from "@/lib/demo/providers"
-import { setState, useStore } from "@/lib/demo/store"
+import { useRecentConversations } from "@/lib/answers/recent"
+import { setState } from "@/lib/demo/store"
 
 import { ConnectorLogo } from "../common/logos"
 import { LunoMark } from "../common/person"
@@ -36,11 +38,12 @@ const SUGGESTED = [
 ]
 
 export function CommandMenu() {
-  const { base } = useAppSession()
+  const session = useAppSession()
+  const { base } = session
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
-  const conversations = useStore((s) => s.conversations)
+  const conversations = useRecentConversations(session.conversations)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -206,6 +209,18 @@ export function CommandMenu() {
                     Ask “<span className="font-medium">{query.trim()}</span>”
                   </span>
                   <CornerDownLeftIcon className="size-3.5 text-ink-3" />
+                </CommandItem>
+                <CommandItem
+                  value={`search ${query}`}
+                  forceMount
+                  onSelect={() => go(`${base}/search?q=${encodeURIComponent(query.trim())}`)}
+                  className="gap-3 py-2.5"
+                >
+                  <SearchIcon className="size-4 text-ink-3" strokeWidth={1.75} />
+                  <span className="flex-1 truncate">
+                    Search everything you can open for “
+                    <span className="font-medium">{query.trim()}</span>”
+                  </span>
                 </CommandItem>
               </CommandGroup>
             ) : null}

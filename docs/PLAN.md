@@ -82,7 +82,7 @@ Status: ✅ done · 🟡 in progress · ⬜ not started
 | # | Milestone | Status |
 | --- | --- | --- |
 | M0 | Foundations: monorepo, web + API scaffolds, landing page, CI | ✅ |
-| M1 | Accounts, workspaces, app shell | ⬜ |
+| M1 | Accounts, workspaces, app shell | ✅ |
 | M2 | Jobs, secrets, connections framework + fake connector | ⬜ |
 | M3 | Ingestion pipeline + permission core | ⬜ |
 | M4 | Retrieval and cited answers in the web app | ⬜ |

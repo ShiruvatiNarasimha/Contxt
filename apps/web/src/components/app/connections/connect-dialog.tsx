@@ -1,50 +1,46 @@
 "use client"
 
-// Connecting a tool, as it would feel for real: the vendor’s consent screen, a choice
-// of what Luno may read (exclusions happen before anything is fetched), then the first
-// sync starting. Consent screens are simplified renditions, not the vendors’ own pages.
-import { ArrowRightIcon, CheckIcon, LockIcon } from "lucide-react"
+// Connecting a tool: the vendor’s consent screen, a choice of what Luno may read (left
+// out means never fetched), then the first sync, with its real progress. In a sample
+// workspace every tool is the Halcyon sample company’s, so consent is a rendition and
+// nothing real is touched; real tools send the browser to the vendor to approve.
+import { ArrowRightIcon, CheckIcon, LockIcon, RotateCwIcon } from "lucide-react"
 import { useState, useTransition } from "react"
 
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Progress } from "@/components/ui/progress"
-import { easeOut, useTicker } from "@/lib/demo/hooks"
-import type { Connector } from "@/lib/demo/providers"
-import { setConnections } from "@/lib/demo/server-actions"
+import type { Schemas } from "@/lib/api/types"
+import { connectTool, previewStreams, syncTool } from "@/lib/connections/actions"
+import { count, percent } from "@/lib/connections/status"
+import type { Connector, ConnectorId } from "@/lib/demo/providers"
 import { cn } from "@/lib/utils"
 
 import { ConnectorLogo, GoogleG, MicrosoftLogo } from "../common/logos"
 import { LunoMark } from "../common/person"
+import type { AppConnection } from "../shell/session-context"
 
 type Step = "consent" | "scope" | "syncing"
+type Preview = Schemas["StreamPreview"]
 
-export function ConnectDialog({
-  connector,
-  workspaceName,
-  userEmail,
-  onClose,
-  onConnected,
-}: {
+type DialogProps = {
   connector: Connector | null
+  slug: string
   workspaceName: string
   userEmail: string
+  /** Sample workspaces read the Halcyon sample company, never the real tool. */
+  sample: boolean
+  /** The tool’s connection once it exists, kept current by the caller while it syncs. */
+  connection: AppConnection | undefined
   onClose: () => void
-  onConnected: (id: Connector["id"]) => void
-}) {
+  onConnected: (id: ConnectorId) => void
+}
+
+export function ConnectDialog({ connector, ...props }: DialogProps) {
   return (
-    <Dialog open={connector !== null} onOpenChange={(open) => (!open ? onClose() : null)}>
+    <Dialog open={connector !== null} onOpenChange={(open) => (!open ? props.onClose() : null)}>
       <DialogContent className="gap-0 overflow-hidden border-rule bg-paper-raised p-0 text-ink sm:max-w-[520px]">
-        {connector ? (
-          <Flow
-            key={connector.id}
-            connector={connector}
-            workspaceName={workspaceName}
-            userEmail={userEmail}
-            onClose={onClose}
-            onConnected={onConnected}
-          />
-        ) : null}
+        {connector ? <Flow key={connector.id} connector={connector} {...props} /> : null}
       </DialogContent>
     </Dialog>
   )
@@ -52,41 +48,59 @@ export function ConnectDialog({
 
 function Flow({
   connector,
+  slug,
   workspaceName,
   userEmail,
+  sample,
+  connection,
   onClose,
   onConnected,
-}: {
-  connector: Connector
-  workspaceName: string
-  userEmail: string
-  onClose: () => void
-  onConnected: (id: Connector["id"]) => void
-}) {
+}: DialogProps & { connector: Connector }) {
   const [step, setStep] = useState<Step>("consent")
-  const readable = connector.streams.filter((s) => s.state !== "never")
-  const [chosen, setChosen] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(readable.map((s) => [s.name, s.state !== "excluded"])),
-  )
-  const [t, setT] = useState(0)
+  const [streams, setStreams] = useState<Preview[] | null>(null)
+  const [chosen, setChosen] = useState<Record<string, boolean>>({})
+  const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
-  const [done, setDone] = useState(false)
-  useTicker(step === "syncing" && !done, setT)
+  const never = connector.streams.filter((s) => s.state === "never")
 
-  const start = () => {
-    setStep("syncing")
+  const start = (exclude: string[]) => {
+    setError(null)
     startTransition(async () => {
-      await setConnections({ connect: [connector.id] })
+      const result = await connectTool({ slug, provider: connector.id, exclude })
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      if (result.data.authorize_url) {
+        window.location.assign(result.data.authorize_url)
+        return
+      }
+      setStep("syncing")
       onConnected(connector.id)
-      window.setTimeout(() => setDone(true), 2600)
     })
   }
 
-  const progress = easeOut(t / 2800) * 0.18
-  const total =
-    readable.filter((s) => chosen[s.name]).reduce((a, s) => a + s.count, 0) ||
-    connector.documents ||
-    1200
+  const allow = () => {
+    setError(null)
+    startTransition(async () => {
+      const result = await previewStreams({ slug, provider: connector.id })
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      // Real tools list what they hold only after access is granted.
+      if (!result.data.length) {
+        start([])
+        return
+      }
+      setStreams(result.data)
+      setChosen(Object.fromEntries(result.data.map((s) => [s.key, !s.excluded])))
+      setStep("scope")
+    })
+  }
+
+  const excludable = streams?.filter((s) => s.excludable) ?? []
+  const leftOut = excludable.filter((s) => !chosen[s.key]).map((s) => s.key)
 
   return (
     <>
@@ -95,119 +109,232 @@ function Flow({
         Authorize Luno, choose what it reads, and start the first sync.
       </DialogDescription>
 
-      {step === "consent" ? (
-        <Consent
+      {step === "consent" && !sample ? (
+        <LiveConsent
           connector={connector}
-          workspaceName={workspaceName}
-          userEmail={userEmail}
+          pending={pending}
+          error={error}
           onCancel={onClose}
-          onAllow={() => (readable.length ? setStep("scope") : start())}
+          onContinue={() => start([])}
         />
+      ) : step === "consent" ? (
+        <>
+          <Consent
+            connector={connector}
+            workspaceName={workspaceName}
+            userEmail={userEmail}
+            pending={pending}
+            onCancel={onClose}
+            onAllow={allow}
+          />
+          <Footnote error={error} sample={sample} connector={connector} />
+        </>
       ) : step === "scope" ? (
         <div>
           <Header connector={connector} title="Choose what Luno reads" />
           <div className="max-h-[52vh] overflow-y-auto px-6 py-4">
             <p className="text-[13px] leading-relaxed text-ink-2">
-              Anything you leave out is never fetched. You can change this later in Settings →
-              Privacy.
+              Anything you leave out is never fetched. You can change this later on the tool’s page
+              or in Settings → Privacy.
             </p>
             <ul className="mt-4 divide-y divide-rule rounded-md border border-rule">
-              {readable.map((s) => (
-                <li key={s.name}>
-                  <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-[13px] hover:bg-paper-sunken">
+              {(streams ?? []).map((s) => (
+                <li key={s.key}>
+                  <label
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2.5 text-[13px]",
+                      s.excludable ? "cursor-pointer hover:bg-paper-sunken" : "text-ink-2",
+                    )}
+                  >
                     <Checkbox
-                      checked={chosen[s.name]}
-                      onCheckedChange={(v) => setChosen((c) => ({ ...c, [s.name]: v === true }))}
+                      checked={s.excludable ? chosen[s.key] : true}
+                      disabled={!s.excludable}
+                      onCheckedChange={(v) => setChosen((c) => ({ ...c, [s.key]: v === true }))}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-ink">{s.name}</span>
-                      <span className="block truncate text-xs text-ink-3">{s.detail}</span>
+                      <span className="block truncate font-medium text-ink">{s.label}</span>
+                      <span className="block truncate text-xs text-ink-3">
+                        {s.excludable
+                          ? s.detail
+                          : "Read with each person’s own access; can’t be left out on its own"}
+                      </span>
                     </span>
-                    <span className="shrink-0 font-mono text-[11px] text-ink-3 tabular-nums">
-                      {s.count
-                        ? `${s.count.toLocaleString("en-US")} ${s.unit}`
-                        : s.state === "excluded"
-                          ? "left out"
-                          : ""}
-                    </span>
+                    {s.excludable && !chosen[s.key] ? (
+                      <span className="shrink-0 font-mono text-[11px] text-signal">Left out</span>
+                    ) : null}
                   </label>
                 </li>
               ))}
-              {connector.streams
-                .filter((s) => s.state === "never")
-                .map((s) => (
-                  <li
-                    key={s.name}
-                    className="flex items-center gap-3 bg-paper px-3 py-2.5 text-[13px] text-ink-3"
-                  >
-                    <LockIcon aria-hidden className="size-3.5" strokeWidth={2} />
-                    <span className="flex-1">{s.name}</span>
-                    <span className="font-mono text-[11px]">Never read</span>
-                  </li>
-                ))}
+              {never.map((s) => (
+                <li
+                  key={s.name}
+                  className="flex items-center gap-3 bg-paper px-3 py-2.5 text-[13px] text-ink-3"
+                >
+                  <LockIcon aria-hidden className="size-3.5" strokeWidth={2} />
+                  <span className="flex-1">{s.name}</span>
+                  <span className="font-mono text-[11px]">Never read</span>
+                </li>
+              ))}
             </ul>
+            {error ? (
+              <p role="alert" className="mt-3 text-[13px] text-signal">
+                {error}
+              </p>
+            ) : null}
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-rule bg-paper px-6 py-3">
             <span className="font-mono text-[11px] text-ink-3">
-              {readable.filter((s) => chosen[s.name]).length} of {readable.length} selected
+              {excludable.length - leftOut.length} of {excludable.length} selected
             </span>
             <button
               type="button"
-              onClick={start}
-              className="inline-flex h-9 items-center gap-2 rounded-md bg-ink px-4 text-sm font-medium text-paper hover:opacity-90"
+              disabled={pending}
+              onClick={() => start(leftOut)}
+              className="inline-flex h-9 items-center gap-2 rounded-md bg-ink px-4 text-sm font-medium text-paper hover:opacity-90 disabled:opacity-60"
             >
-              Start syncing
+              {pending ? "Connecting…" : "Start syncing"}
               <ArrowRightIcon className="size-3.5" strokeWidth={2} />
             </button>
           </div>
         </div>
       ) : (
-        <div>
-          <Header
-            connector={connector}
-            title={done ? `${connector.name} is connected` : `Connecting ${connector.name}`}
-          />
-          <div className="px-6 py-6">
-            <div className="flex items-center justify-between text-[13px]">
-              <span className={cn(done ? "text-ink" : "shimmer-text")}>
-                {done
-                  ? "Reading history in the background"
-                  : "Checking permissions and starting the first sync"}
-              </span>
-              <span className="font-mono text-[11px] text-ink-3 tabular-nums">
-                {Math.round(progress * 100)}%
-              </span>
-            </div>
-            <Progress value={progress * 100} className="mt-3 h-1.5 bg-rule [&>div]:bg-ink" />
-            <ul className="mt-5 space-y-2 font-mono text-[11px] text-ink-3">
-              <Line done={t > 400}>
-                Permissions mapped to{" "}
-                {connector.name === "Slack" ? "channel members" : "people and groups"}
-              </Line>
-              <Line done={t > 1300}>
-                {Math.round(total * progress).toLocaleString("en-US")} of{" "}
-                {total.toLocaleString("en-US")} {connector.unit} read
-              </Line>
-              <Line done={done}>Newest first, so today’s questions work within minutes</Line>
-            </ul>
-            <p className="mt-5 text-[13px] leading-relaxed text-ink-2">
-              You can close this. Luno keeps reading and answers from what it has so far; a full
-              history takes up to a few hours.
-            </p>
-          </div>
-          <div className="flex justify-end border-t border-rule bg-paper px-6 py-3">
-            <button
-              type="button"
-              disabled={pending}
-              onClick={onClose}
-              className="inline-flex h-9 items-center rounded-md bg-ink px-4 text-sm font-medium text-paper hover:opacity-90 disabled:opacity-60"
-            >
-              {done ? "Done" : "Continue in the background"}
-            </button>
-          </div>
-        </div>
+        <Syncing connector={connector} slug={slug} connection={connection} onClose={onClose} />
       )}
     </>
+  )
+}
+
+function Syncing({
+  connector,
+  slug,
+  connection,
+  onClose,
+}: {
+  connector: Connector
+  slug: string
+  connection: AppConnection | undefined
+  onClose: () => void
+}) {
+  const [pending, startTransition] = useTransition()
+  const [retryError, setRetryError] = useState<string | null>(null)
+  const status = connection?.status ?? "connecting"
+  const failing = status === "error"
+  const mapped = connection !== undefined && status !== "connecting"
+  const live = connection?.streams.filter((s) => s.status !== "excluded") ?? []
+  const read = mapped && live.every((s) => s.backfill_done)
+  const done = mapped && !failing && connection !== undefined && !connection.syncing
+  const progress = connection?.progress ?? 0.05
+
+  return (
+    <div>
+      <Header
+        connector={connector}
+        title={
+          failing
+            ? `${connector.name} needs attention`
+            : done
+              ? `${connector.name} is connected`
+              : `Connecting ${connector.name}`
+        }
+      />
+      <div className="px-6 py-6" aria-live="polite">
+        <div className="flex items-center justify-between text-[13px]">
+          <span className={cn(done || failing ? "text-ink" : "shimmer-text")}>
+            {failing
+              ? "The first sync stopped"
+              : done
+                ? "Everything is read and searchable"
+                : read
+                  ? "Making what was read searchable"
+                  : "Checking permissions and reading, newest first"}
+          </span>
+          <span className="font-mono text-[11px] text-ink-3 tabular-nums">
+            {percent(done ? 1 : progress)}%
+          </span>
+        </div>
+        <Progress
+          value={percent(done ? 1 : progress)}
+          className="mt-3 h-1.5 bg-rule [&>div]:bg-ink"
+        />
+        <ul className="mt-5 space-y-2 font-mono text-[11px] text-ink-3">
+          <Line done={mapped}>
+            Permissions mapped to{" "}
+            {connector.id === "slack" || connector.id === "teams"
+              ? "channel members"
+              : "people and groups"}
+          </Line>
+          <Line done={read}>
+            {count(connection?.documents ?? 0, "document")} read
+            {connection && live.length ? ` from ${count(live.length, "place")}` : ""}
+          </Line>
+          <Line done={done}>
+            {connection?.passages
+              ? `${connection.embedded.toLocaleString("en-US")} of ${count(connection.passages, "passage")} searchable`
+              : "Passages indexed for search"}
+          </Line>
+        </ul>
+        {failing ? (
+          <p role="alert" className="mt-5 text-[13px] leading-relaxed text-signal">
+            {connection?.last_error ?? "Something went wrong while reading."} {retryError}
+          </p>
+        ) : (
+          <p className="mt-5 text-[13px] leading-relaxed text-ink-2">
+            You can close this. Luno keeps reading and answers from what it has so far.
+          </p>
+        )}
+      </div>
+      <div className="flex justify-end gap-2 border-t border-rule bg-paper px-6 py-3">
+        {failing ? (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              startTransition(async () => {
+                const result = await syncTool({ slug, provider: connector.id })
+                setRetryError(result.ok ? null : result.error)
+              })
+            }
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-rule-strong px-3.5 text-sm hover:border-ink-3 disabled:opacity-60"
+          >
+            <RotateCwIcon className="size-3.5" strokeWidth={1.75} />
+            Try again
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex h-9 items-center rounded-md bg-ink px-4 text-sm font-medium text-paper hover:opacity-90"
+        >
+          {done ? "Done" : "Continue in the background"}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Footnote({
+  error,
+  sample,
+  connector,
+}: {
+  error: string | null
+  sample: boolean
+  connector: Connector
+}) {
+  if (!error && !sample) return null
+  return (
+    <div className="border-t border-rule bg-paper px-6 py-3 text-xs leading-relaxed">
+      {error ? (
+        <p role="alert" className="text-signal">
+          {error}
+        </p>
+      ) : (
+        <p className="text-ink-3">
+          Sample workspace: this connects the Halcyon sample company’s {connector.name}. No real{" "}
+          {connector.name} account is touched.
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -242,16 +369,84 @@ function Header({ connector, title }: { connector: Connector; title: string }) {
   )
 }
 
+/** A real tool: say plainly what happens and what Luno reads, then hand over to the
+ * tool’s own consent page. Nothing here imitates the vendor’s screen. */
+function LiveConsent({
+  connector,
+  pending,
+  error,
+  onCancel,
+  onContinue,
+}: {
+  connector: Connector
+  pending: boolean
+  error: string | null
+  onCancel: () => void
+  onContinue: () => void
+}) {
+  return (
+    <div>
+      <Header connector={connector} title={`Connect ${connector.name}`} />
+      <div className="px-6 py-5">
+        <p className="text-[13px] leading-relaxed text-ink-2">
+          You’ll approve access on {connector.name}’s own page, then come back here while Luno
+          reads, newest first.
+        </p>
+        <p className="mt-5 font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">
+          What Luno reads
+        </p>
+        <ul className="mt-2 space-y-1.5 text-[13px] text-ink">
+          {connector.reads.map((r) => (
+            <li key={r} className="flex items-start gap-2">
+              <CheckIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-ok" strokeWidth={2} />
+              {r}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-5 font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">
+          Who sees it
+        </p>
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-2">{connector.permissions}</p>
+        {error ? (
+          <p role="alert" className="mt-4 text-[13px] text-signal">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex items-center justify-end gap-2 border-t border-rule bg-paper px-6 py-3">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="inline-flex h-9 items-center rounded-md px-3.5 text-sm text-ink-2 hover:bg-paper-sunken"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={onContinue}
+          className="inline-flex h-9 items-center gap-2 rounded-md bg-ink px-4 text-sm font-medium text-paper hover:opacity-90 disabled:opacity-60"
+        >
+          {pending ? "Opening…" : `Continue to ${connector.name}`}
+          <ArrowRightIcon className="size-3.5" strokeWidth={2} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function Consent({
   connector,
   workspaceName,
   userEmail,
+  pending,
   onCancel,
   onAllow,
 }: {
   connector: Connector
   workspaceName: string
   userEmail: string
+  pending: boolean
   onCancel: () => void
   onAllow: () => void
 }) {
@@ -283,7 +478,8 @@ function Consent({
           <button
             type="button"
             onClick={onAllow}
-            className="h-10 rounded-md bg-slack text-sm font-semibold text-white hover:opacity-90"
+            disabled={pending}
+            className="h-10 rounded-md bg-slack text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
           >
             Allow
           </button>
@@ -335,7 +531,8 @@ function Consent({
             <button
               type="button"
               onClick={onAllow}
-              className="h-9 rounded-full bg-google px-6 text-sm font-medium text-white hover:opacity-90"
+              disabled={pending}
+              className="h-9 rounded-full bg-google px-6 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
             >
               Continue
             </button>
@@ -395,7 +592,8 @@ function Consent({
           <button
             type="button"
             onClick={onAllow}
-            className="h-8 min-w-24 bg-microsoft px-4 text-sm text-white hover:opacity-90"
+            disabled={pending}
+            className="h-8 min-w-24 bg-microsoft px-4 text-sm text-white hover:opacity-90 disabled:opacity-60"
           >
             Accept
           </button>
@@ -437,7 +635,8 @@ function Consent({
         <button
           type="button"
           onClick={onAllow}
-          className="h-10 rounded-md bg-ink text-sm font-medium text-paper hover:opacity-90"
+          disabled={pending}
+          className="h-10 rounded-md bg-ink text-sm font-medium text-paper hover:opacity-90 disabled:opacity-60"
         >
           Authorize
         </button>

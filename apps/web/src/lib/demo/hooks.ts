@@ -55,9 +55,3 @@ export function easeOut(p: number) {
   const x = Math.min(1, Math.max(0, p))
   return 1 - Math.pow(1 - x, 3)
 }
-
-/** Sync progress (0–1) for a tool connected at `at`, over about 45 seconds. */
-export function syncProgress(at: number, nowMs: number) {
-  if (!nowMs || !at) return 0.08
-  return Math.min(1, 0.08 + (nowMs - at) / 45_000)
-}

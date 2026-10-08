@@ -6,8 +6,14 @@ readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.20",
+    "anthropic>=1",
+    "boto3>=1.40",
+    "cryptography>=46",
     "email-validator>=2.3",
     "fastapi>=0.141",
+    "httpx>=0.28",
+    "pgvector>=0.5",
+    "procrastinate>=3.10",
     "psycopg[binary]>=3.3",
     "pydantic>=2.13",
     "pydantic-settings>=2.15",
@@ -18,10 +24,11 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28",
+    "hypothesis>=6.168",
     "mypy>=2.3",
     "pytest>=9.1",
     "pytest-asyncio>=1.4",
+    "respx>=0.23",
     "ruff>=0.16",
 ]
 
@@ -48,15 +55,20 @@ select = [
     "RUF",
 ]
 
+# Copy shown to people uses real typography (’ “ ” – — … × ›), per the design rules.
+allowed-confusables = ["’", "‘", "“", "”", "–", "—", "…", "×", "›"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]
 "migrations/**" = ["E501"]
+# DDL built from a constant role name and table names chosen in migrations.
+"src/muse_api/migration_helpers.py" = ["S608"]
 
 [tool.mypy]
 python_version = "3.13"
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["src", "tests"]
+files = ["src", "tests", "evals"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

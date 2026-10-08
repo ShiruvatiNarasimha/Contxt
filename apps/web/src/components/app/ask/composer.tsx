@@ -19,13 +19,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { audiences, canPostTo, type AudienceId } from "@/lib/demo/access"
-import { previewPersonas, type PersonId } from "@/lib/demo/people"
+import type { AskChoices } from "@/lib/answers/types"
+import { avatarFor } from "@/lib/people"
 import { cn } from "@/lib/utils"
 
 import { TeamsMark } from "../common/logos"
 import { Avatar } from "../common/person"
-import { useAppSession } from "../shell/session-context"
+import { useAppSession, useIsAdmin } from "../shell/session-context"
 
 export function Composer({
   value,
@@ -37,6 +37,7 @@ export function Composer({
   onAudience,
   viewAs,
   onViewAs,
+  choices,
   large = false,
   autoFocus = false,
 }: {
@@ -45,23 +46,35 @@ export function Composer({
   onSubmit: () => void
   onStop: () => void
   streaming: boolean
-  audience: AudienceId
-  onAudience: (a: AudienceId) => void
-  viewAs: PersonId | null
-  onViewAs: (p: PersonId | null) => void
+  audience: string
+  onAudience: (a: string) => void
+  viewAs: string | null
+  onViewAs: (p: string | null) => void
+  choices: AskChoices
   large?: boolean
   autoFocus?: boolean
 }) {
-  const { people, workspace } = useAppSession()
+  const { workspace, user } = useAppSession()
+  const isAdmin = useIsAdmin()
   const ref = useRef<HTMLTextAreaElement>(null)
-  const asker: PersonId = viewAs ?? "tom"
+  const previewed = viewAs ? (choices.people.find((p) => p.id === viewAs) ?? null) : null
+  const first = (name: string) => name.split(" ")[0]
+  const channels = choices.audiences.filter((a) => a.kind === "channel")
+  const current = choices.audiences.find((a) => a.id === audience)
+  const surface = audience === "dm" ? "web" : (current?.surface ?? "slack")
 
   const resize = (el: HTMLTextAreaElement) => {
     el.style.height = "auto"
     el.style.height = `${Math.min(el.scrollHeight, 220)}px`
   }
 
-  const audienceLabel = audience === "dm" ? "Only you" : audiences[audience].label
+  const audienceLabel = audience === "dm" ? "Only you" : (current?.label ?? "A channel")
+
+  // After choosing who reads (or who to preview as), the next thing is the question.
+  const backToQuestion = (e: Event) => {
+    e.preventDefault()
+    ref.current?.focus()
+  }
 
   return (
     <form
@@ -97,9 +110,7 @@ export function Composer({
           }
         }}
         placeholder={
-          viewAs
-            ? `Ask as ${people[viewAs].name.split(" ")[0]}…`
-            : `Ask anything about ${workspace.name}…`
+          previewed ? `Ask as ${first(previewed.name)}…` : `Ask anything about ${workspace.name}…`
         }
         className={cn(
           "block w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[15px] leading-relaxed text-ink outline-none placeholder:text-ink-3",
@@ -121,7 +132,7 @@ export function Composer({
               >
                 {audience === "dm" ? (
                   <LockIcon className="size-3 shrink-0" strokeWidth={2} />
-                ) : audience === "pellam-teams" ? (
+                ) : surface === "teams" ? (
                   <TeamsMark className="size-3 shrink-0" />
                 ) : (
                   <HashIcon className="size-3 shrink-0" strokeWidth={2.25} />
@@ -132,7 +143,7 @@ export function Composer({
                 <ChevronDownIcon className="size-3 shrink-0 text-ink-3" strokeWidth={2} />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-80">
+            <DropdownMenuContent align="start" className="w-80" onCloseAutoFocus={backToQuestion}>
               <DropdownMenuLabel className="text-xs leading-relaxed font-normal text-ink-3">
                 Who will read the answer. Luno uses only what every reader can open.
               </DropdownMenuLabel>
@@ -143,83 +154,96 @@ export function Composer({
                 icon={<LockIcon className="size-3.5" strokeWidth={2} />}
                 title="Only you"
                 detail={
-                  viewAs
-                    ? `A private answer for ${people[viewAs].name.split(" ")[0]}`
+                  previewed
+                    ? `A private answer for ${first(previewed.name)}`
                     : "A private answer, from everything you can open"
                 }
               />
-              {(Object.keys(audiences) as Exclude<AudienceId, "dm">[]).map((id) => {
-                const a = audiences[id]
-                const allowed = canPostTo(id, asker)
-                return (
-                  <AudienceItem
-                    key={id}
-                    disabled={!allowed}
-                    selected={audience === id}
-                    onSelect={() => onAudience(id)}
-                    icon={
-                      a.surface === "teams" ? (
-                        <TeamsMark className="size-3.5" />
-                      ) : (
-                        <HashIcon className="size-3.5" strokeWidth={2.25} />
-                      )
-                    }
-                    title={a.label.replace(/^#/, "")}
-                    detail={
-                      allowed
-                        ? a.detail
-                        : `${people[asker].name.split(" ")[0]} isn’t in this channel`
-                    }
-                  />
-                )
-              })}
+              {channels.map((a) => (
+                <AudienceItem
+                  key={a.id}
+                  disabled={Boolean(previewed)}
+                  selected={audience === a.id}
+                  onSelect={() => onAudience(a.id)}
+                  icon={
+                    a.surface === "teams" ? (
+                      <TeamsMark className="size-3.5" />
+                    ) : (
+                      <HashIcon className="size-3.5" strokeWidth={2.25} />
+                    )
+                  }
+                  title={a.label.replace(/^#/, "")}
+                  detail={
+                    previewed
+                      ? "Previews answer privately"
+                      : `${a.members} ${a.members === 1 ? "person" : "people"}${a.external ? `, ${a.external} from outside` : ""}`
+                  }
+                />
+              ))}
+              {!channels.length ? (
+                <p className="px-2 py-1.5 text-[11px] leading-relaxed text-ink-3">
+                  Channels you’re in show up here once a chat tool is connected.
+                </p>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className={cn(
-                  "inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-paper-sunken",
-                  viewAs
-                    ? "bg-signal-soft text-signal hover:bg-signal-soft"
-                    : "text-ink-2 hover:text-ink",
-                )}
-              >
-                <EyeIcon className="size-3 shrink-0" strokeWidth={2} />
-                <span className="truncate">
-                  {viewAs ? `As ${people[viewAs].name.split(" ")[0]}` : "As you"}
-                </span>
-                <ChevronDownIcon className="size-3 shrink-0 opacity-60" strokeWidth={2} />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-80">
-              <DropdownMenuLabel className="text-xs leading-relaxed font-normal text-ink-3">
-                Admins can preview Luno as someone else, to check what their access allows. Nothing
-                is sent to them.
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => onViewAs(null)} className="gap-2.5 py-2">
-                <Avatar person={people.tom} size="sm" />
-                <span className="grid flex-1 leading-tight">
-                  <span className="text-[13px]">You</span>
-                  <span className="text-[11px] text-ink-3">{people.tom.role} · owner</span>
-                </span>
-                {viewAs === null ? <CheckIcon className="size-4" /> : null}
-              </DropdownMenuItem>
-              {previewPersonas.map((id) => (
-                <DropdownMenuItem key={id} onSelect={() => onViewAs(id)} className="gap-2.5 py-2">
-                  <Avatar person={people[id]} size="sm" />
-                  <span className="grid flex-1 leading-tight">
-                    <span className="text-[13px]">{people[id].name}</span>
-                    <span className="text-[11px] text-ink-3">{people[id].role}</span>
+          {isAdmin && choices.people.length ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(
+                    "inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-paper-sunken",
+                    viewAs
+                      ? "bg-signal-soft text-signal hover:bg-signal-soft"
+                      : "text-ink-2 hover:text-ink",
+                  )}
+                >
+                  <EyeIcon className="size-3 shrink-0" strokeWidth={2} />
+                  <span className="truncate">
+                    {previewed ? `As ${first(previewed.name)}` : "As you"}
                   </span>
-                  {viewAs === id ? <CheckIcon className="size-4" /> : null}
+                  <ChevronDownIcon className="size-3 shrink-0 opacity-60" strokeWidth={2} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="max-h-[60vh] w-80 overflow-y-auto"
+                onCloseAutoFocus={backToQuestion}
+              >
+                <DropdownMenuLabel className="text-xs leading-relaxed font-normal text-ink-3">
+                  Preview Luno as someone else, to check what their access allows. You never see
+                  more than you can open yourself, and nothing is sent to them.
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => onViewAs(null)} className="gap-2.5 py-2">
+                  <Avatar person={avatarFor(user)} size="sm" />
+                  <span className="grid flex-1 leading-tight">
+                    <span className="text-[13px]">You</span>
+                    <span className="text-[11px] text-ink-3">{user.email}</span>
+                  </span>
+                  {viewAs === null ? <CheckIcon className="size-4" /> : null}
                 </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                {choices.people.map((person) => (
+                  <DropdownMenuItem
+                    key={person.id}
+                    onSelect={() => onViewAs(person.id)}
+                    className="gap-2.5 py-2"
+                  >
+                    <Avatar person={person} size="sm" />
+                    <span className="grid flex-1 leading-tight">
+                      <span className="text-[13px]">{person.name}</span>
+                      <span className="text-[11px] text-ink-3">
+                        {[person.title, person.company].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    {viewAs === person.id ? <CheckIcon className="size-4" /> : null}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
