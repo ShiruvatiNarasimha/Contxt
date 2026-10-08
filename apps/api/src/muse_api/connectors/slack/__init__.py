@@ -8,8 +8,11 @@ Never DMs between people. Luno's own messages, and other bots', are never read.
 
 Streams: `people` (the directory, a page at a time) and `channel:<id>` for each channel,
 which first replaces the channel's member list, then reads history newest first back to
-the backfill horizon, then resumes from the newest message it saw. Thread replies and
-edits that arrive later come through events (M5.3).
+the backfill horizon, then resumes from the newest message it saw. Replies to older
+threads, edits, deletions and membership changes arrive as events
+(services/slack_events.py), which re-read what they point at with `channel`, `members`
+and `thread`. Archived channels stay: their history and members are frozen, and their
+members can still read them in Slack.
 
 Checked against slack_sdk 3.44 (method names and parameters): conversations.list,
 conversations.members, conversations.history, conversations.replies, conversations.info,
@@ -88,6 +91,28 @@ def channel_ref(channel_id: str) -> PrincipalRef:
     return PrincipalRef(PrincipalKind.channel, PROVIDER, channel_id)
 
 
+def channel_stream(channel_id: str) -> str:
+    return f"channel:{channel_id}"
+
+
+def channel_label(channel: dict[str, Any]) -> str:
+    return f"#{channel.get('name') or channel['id']}"
+
+
+def channel_location(label: str) -> str:
+    """Where a channel's threads say they are ("Slack › #general")."""
+    return f"Slack › {label}"
+
+
+def thread_title(label: str, topic: str) -> str:
+    return f"{label} · {topic}"
+
+
+def thread_id(channel_id: str, thread_ts: str) -> str:
+    """A thread's document id: its channel and its root message."""
+    return f"{channel_id}:{thread_ts}"
+
+
 def person_ref(user_id: str) -> PrincipalRef:
     return PrincipalRef(PrincipalKind.identity, PROVIDER, user_id)
 
@@ -161,7 +186,7 @@ def thread_document(
     bot_user_id = str(ctx.settings.get("bot_user_id") or "")
     team_url = str(ctx.settings.get("team_url") or "")
     channel_id = str(channel["id"])
-    name = str(channel.get("name") or channel_id)
+    label = channel_label(channel)
     root = messages[0]
     thread_ts = str(root.get("thread_ts") or root["ts"])
     parts: list[Part] = []
@@ -188,16 +213,16 @@ def thread_document(
         + [when(str(m["edited"]["ts"])) for m in messages if (m.get("edited") or {}).get("ts")]
     )
     return NormalizedDocument(
-        external_id=f"{channel_id}:{thread_ts}",
+        external_id=thread_id(channel_id, thread_ts),
         app="slack",
         kind=DocumentKind.message_thread,
-        title=f"#{name} · {_topic(first.text)}",
+        title=thread_title(label, _topic(first.text)),
         parts=parts,
         acl=[channel_ref(channel_id)],
         created_at=first.occurred_at,
         updated_at=latest,
         url=permalink(team_url, channel_id, thread_ts),
-        location=f"Slack › #{name}",
+        location=channel_location(label),
         author=first.author,
         attributes={"channel": channel_id, "thread_ts": thread_ts, "replies": len(parts) - 1},
     )
@@ -228,6 +253,28 @@ def person(user: dict[str, Any], team_id: str) -> IdentitySpec:
     )
 
 
+def channel_principal(channel: dict[str, Any]) -> PrincipalSpec:
+    return PrincipalSpec(
+        ref=channel_ref(str(channel["id"])),
+        display_name=channel_label(channel),
+        source=_describe(channel),
+        is_shared=bool(channel.get("is_ext_shared") or channel.get("is_shared")),
+    )
+
+
+def channel_info(channel: dict[str, Any]) -> StreamInfo:
+    return StreamInfo(
+        key=channel_stream(str(channel["id"])),
+        label=channel_label(channel),
+        detail=_describe(channel),
+        exclusion=(ExclusionKind.channel, str(channel["id"])),
+    )
+
+
+# Slack's answers for a channel Luno can't read (any more).
+CHANNEL_GONE = frozenset({"channel_not_found", "not_in_channel", "is_archived"})
+
+
 class SlackConnector:
     provider: ClassVar[str] = PROVIDER
 
@@ -249,7 +296,8 @@ class SlackConnector:
                 "channels",
                 {
                     "types": "public_channel,private_channel",
-                    "exclude_archived": True,
+                    # Archived channels too: what was decided there still counts.
+                    "exclude_archived": False,
                     "limit": 1000,
                 },
             ):
@@ -260,27 +308,13 @@ class SlackConnector:
     async def directory(self, ctx: ConnectorContext) -> Directory:
         # Channels as principals now; people and memberships arrive with the streams.
         return Directory(
-            principals=[
-                PrincipalSpec(
-                    ref=channel_ref(str(c["id"])),
-                    display_name=f"#{c.get('name') or c['id']}",
-                    source=_describe(c),
-                    is_shared=bool(c.get("is_ext_shared") or c.get("is_shared")),
-                )
-                for c in await self._member_channels(ctx)
-            ]
+            principals=[channel_principal(c) for c in await self._member_channels(ctx)]
         )
 
     async def streams(self, ctx: ConnectorContext) -> list[StreamInfo]:
         channels = await self._member_channels(ctx)
         return [StreamInfo(PEOPLE, "People", "Names and emails, to link people to Luno")] + [
-            StreamInfo(
-                key=f"channel:{c['id']}",
-                label=f"#{c.get('name') or c['id']}",
-                detail=_describe(c),
-                exclusion=(ExclusionKind.channel, str(c["id"])),
-            )
-            for c in channels
+            channel_info(c) for c in channels
         ]
 
     async def sync(
@@ -295,7 +329,7 @@ class SlackConnector:
                 return await self._members(ctx, channel_id, state)
             return await self._history(ctx, channel_id, state)
         except SlackError as exc:
-            if exc.error in ("channel_not_found", "not_in_channel", "is_archived"):
+            if exc.error in CHANNEL_GONE:
                 # Gone or left: the next start stops offering it, and forgets it.
                 return SyncPage(documents=[])
             raise
@@ -318,22 +352,54 @@ class SlackConnector:
     ) -> SyncPage:
         """The channel's whole member list, replacing the last one (partial lists would
         drop members), then on to history."""
+        return SyncPage(
+            documents=[],
+            directory=await self.members(ctx, channel_id),
+            next_cursor={"phase": "history", "since": state.get("since")},
+        )
+
+    # ── Re-reading one thing (for events) ─────────────────────────────────────
+
+    async def channel(self, ctx: ConnectorContext, channel_id: str) -> dict[str, Any] | None:
+        """The channel as Slack describes it now, or None when the bot can't read it
+        (it was deleted, or the bot isn't a member)."""
+        try:
+            body = await self._client(ctx).call("conversations.info", form={"channel": channel_id})
+        except SlackError as exc:
+            if exc.error in CHANNEL_GONE:
+                return None
+            raise
+        channel: dict[str, Any] = body["channel"]
+        return channel if channel.get("is_member") else None
+
+    async def members(self, ctx: ConnectorContext, channel_id: str) -> Directory:
+        """Everyone in the channel, as a directory that replaces its member list.
+        People are placeholders until the people stream (or an event) names them."""
         members: list[str] = []
         async for page in self._client(ctx).pages(
             "conversations.members", "members", {"channel": channel_id, "limit": MEMBERS_PAGE}
         ):
             members += [str(m) for m in page]
-        return SyncPage(
-            documents=[],
-            directory=Directory(
-                identities=[
-                    IdentitySpec(ref=IdentityRef(PROVIDER, m), display_name=m, stub=True)
-                    for m in members
-                ],
-                memberships=[(channel_ref(channel_id), person_ref(m)) for m in members],
-            ),
-            next_cursor={"phase": "history", "since": state.get("since")},
+        return Directory(
+            identities=[
+                IdentitySpec(ref=IdentityRef(PROVIDER, m), display_name=m, stub=True)
+                for m in members
+            ],
+            memberships=[(channel_ref(channel_id), person_ref(m)) for m in members],
         )
+
+    async def thread(
+        self, ctx: ConnectorContext, channel: dict[str, Any], thread_ts: str
+    ) -> NormalizedDocument | None:
+        """One thread as it is now, or None when it's gone or nobody said anything in
+        it any more. Raises SlackError (CHANNEL_GONE) when the channel can't be read."""
+        try:
+            messages = await self.replies(self._client(ctx), str(channel["id"]), thread_ts)
+        except SlackError as exc:
+            if exc.error == "thread_not_found":
+                return None
+            raise
+        return thread_document(ctx, channel, messages) if messages else None
 
     async def _history(
         self, ctx: ConnectorContext, channel_id: str, state: dict[str, Any]
@@ -395,4 +461,5 @@ def _describe(channel: dict[str, Any]) -> str:
     kind = "private channel" if channel.get("is_private") else "public channel"
     members = channel.get("num_members")
     shared = " · shared with another company" if channel.get("is_ext_shared") else ""
-    return f"Slack · {kind}" + (f" · {members} members" if members else "") + shared
+    archived = " · archived" if channel.get("is_archived") else ""
+    return f"Slack · {kind}" + (f" · {members} members" if members else "") + shared + archived

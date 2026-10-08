@@ -5,8 +5,10 @@
 #   https://luno-api.example.com   your API, reachable from the internet (Slack calls it)
 #
 # Then copy the app's Client ID, Client Secret and Signing Secret (Basic Information)
-# into MUSE_SLACK_CLIENT_ID, MUSE_SLACK_CLIENT_SECRET and MUSE_SLACK_SIGNING_SECRET,
-# restart the API, and connect Slack from Luno's Connections page.
+# into MUSE_SLACK_CLIENT_ID, MUSE_SLACK_CLIENT_SECRET and MUSE_SLACK_SIGNING_SECRET and
+# restart the API. Slack checks the events URL as soon as the app exists, before the
+# API knows its signing secret: open Event Subscriptions and press Retry once the API
+# is running with it. Then connect Slack from Luno's Connections page.
 #
 # An app created this way is internal to the company that creates it, so Slack's
 # 2025 limits for non-Marketplace apps (1 history request a minute, 15 messages a page)
@@ -57,16 +59,21 @@ oauth_config:
 settings:
   event_subscriptions:
     request_url: https://luno-api.example.com/v1/slack/events
+    # Keep in step with EVENTS in apps/api/src/muse_api/services/slack_events.py.
     bot_events:
       - app_home_opened
       - app_mention
       - app_uninstalled
       - channel_archive
       - channel_deleted
+      - channel_left
       - channel_rename
+      - channel_unarchive
       - group_archive
       - group_deleted
+      - group_left
       - group_rename
+      - group_unarchive
       - member_joined_channel
       - member_left_channel
       - message.channels

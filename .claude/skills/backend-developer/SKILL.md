@@ -175,6 +175,31 @@ async def rename(session: AsyncSession, access: WorkspaceAccess, actor: Actor,
 - Tests don't run a worker: the `jobs` fixture records deferred jobs in memory; call
   the service functions (`sync.start`, `sync.page`, `sync.embed_batch`) inline, as
   `tests/halcyon.py::run_sync` does.
+- Procrastinate runs jobs by **priority, then id — not by queue**. A job that must not
+  wait behind a backfill gets a higher `priority` (`jobs/slack.py`: events 20, questions
+  30; sync 0). A `lock` serializes jobs across queues (two jobs with one lock never
+  run together), and a higher-priority job with the same lock still goes first.
+
+### Webhooks and events (the pattern `services/slack_events.py` follows)
+
+1. **Verify, then record, then 200.** Check the provider's signature over the raw body
+   (bounded size) before parsing; refuse with 401 and log without the body. Route the
+   account to its workspace through a global table holding ids only
+   (`ProviderAccount`), bind the session, and insert into `inbound_events` keyed by the
+   provider's event id `ON CONFLICT DO NOTHING`. Queue a job; answer at once.
+2. **An event is a hint, never the truth.** The job re-reads what the event points at
+   (the whole thread, the full member list, the channel) and applies that, so late,
+   duplicated or reordered events converge on the same state.
+3. **Narrow, never widen, when you can't re-read.** Paused, token broken, rate limited:
+   apply what the event *removes* (a membership, a channel, a deleted message's thread)
+   without the API, never what it adds; re-read later.
+4. **Same lock as the stream's sync job**, so an event and a backfill page of the same
+   channel never interleave (a page fetched before an edit can't overwrite it).
+5. Drop the payload when handled (`payload=None`); delete old rows (a week is plenty to
+   recognise redeliveries).
+6. Writes that follow provider I/O start with `sync.live()` in the writing transaction:
+   a disconnect locks the connection row for update, so a write either lands before it
+   (and is hidden by it) or sees it and writes nothing.
 
 ## 6. Language models
 
@@ -298,3 +323,9 @@ to get green; delete a test only together with the code it tests.
   `stop_reason` is visible.
 - **Radix menus return focus to their trigger** on close; after a choice, put the caret
   where the person goes next (`onCloseAutoFocus`).
+- **A sync in flight outlived a disconnect**: a page fetched before the disconnect and
+  written after the purge left documents visible, and `start` flipped a revoked
+  connection back to active. `sync.live()` (key-share lock) plus `revoke`'s row lock
+  closed it; the tests patch the connector to disconnect mid-read.
+- **`now()` is the transaction's start time**, and tests run inside one outer
+  transaction: comparisons against "when this ran" need `clock_timestamp()`.

@@ -202,3 +202,26 @@ class ProviderAccount(Base):
         ForeignKey("connections.id", ondelete="CASCADE")
     )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class InboundEvent(Base):
+    """A provider's webhook event, kept to process it exactly once (architecture.md
+    §3.2): the provider's event id is the key, so a retried delivery changes nothing.
+    The payload can hold message text: it is dropped as soon as the event is handled."""
+
+    __tablename__ = tenant_table("inbound_events")
+    __table_args__ = (
+        Index("ix_inbound_events_workspace_id_received_at", "workspace_id", "received_at"),
+    )
+
+    provider: Mapped[str] = mapped_column(String(40), primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(200), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("connections.id", ondelete="CASCADE")
+    )
+    kind: Mapped[str] = mapped_column(String(80))
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    processed_at: Mapped[datetime | None]
+    error: Mapped[str | None] = mapped_column(String(500))

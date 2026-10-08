@@ -59,15 +59,22 @@ async def defer(
     lock: str | None = None,
     queueing_lock: str | None = None,
     delay_seconds: float | None = None,
+    queue: str | None = None,
+    priority: int | None = None,
     **kwargs: Any,
 ) -> int | None:
-    """Enqueue a job. Returns None when an identical job is already waiting
-    (same queueing lock) — that job will do the work."""
+    """Enqueue a job (on its task's queue and priority unless given). Returns None
+    when an identical job is already waiting (same queueing lock) — that job will do
+    the work."""
     options: dict[str, Any] = {}
     if lock:
         options["lock"] = lock
     if queueing_lock:
         options["queueing_lock"] = queueing_lock
+    if queue:
+        options["queue"] = queue
+    if priority is not None:
+        options["priority"] = priority
     if delay_seconds:
         options["schedule_in"] = {"seconds": int(delay_seconds)}
     try:

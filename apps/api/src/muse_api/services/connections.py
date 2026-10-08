@@ -419,41 +419,68 @@ async def disconnect(
 ) -> uuid.UUID:
     """Revoke at once — nothing from the tool is usable after this commits — and
     leave the purge of every derived row to a job."""
+    connection_id = await revoke(
+        session,
+        workspace_id=access.workspace.id,
+        provider=provider,
+        actor=audit.Actor.user(user_id, user_name),
+        detail="Everything read from it is being deleted",
+    )
+    if connection_id is None:
+        raise HTTPException(404, "That tool isn’t connected.")
+    return connection_id
+
+
+async def revoke(
+    session: AsyncSession,
+    *,
+    workspace_id: uuid.UUID,
+    provider: str,
+    actor: audit.Actor,
+    detail: str,
+    connection_id: uuid.UUID | None = None,
+) -> uuid.UUID | None:
+    """Stop using the workspace's connection to `provider` (only if it is still
+    `connection_id`, when given): everything read from it hidden in this transaction,
+    its webhooks routed nowhere. Returns the connection's id, or None when it isn't
+    connected. The caller queues the purge."""
     now = datetime.now(UTC)
     async with session.begin():
-        connection_id = (
-            await session.execute(
-                update(Connection)
-                .where(
-                    Connection.provider == provider,
-                    Connection.owner_user_id.is_(None),
-                    Connection.status != ConnectionStatus.revoked,
-                )
-                .values(status=ConnectionStatus.revoked, revoked_at=now)
-                .returning(Connection.id)
-            )
-        ).scalar_one_or_none()
-        if connection_id is None:
-            raise HTTPException(404, "That tool isn’t connected.")
+        # Locked for update: a sync page writing at this moment holds a key-share lock
+        # on the row (sync.live), so it finishes first and its documents are hidden
+        # below — or it waits, sees the connection revoked, and writes nothing.
+        stmt = select(Connection.id).where(
+            Connection.provider == provider,
+            Connection.owner_user_id.is_(None),
+            Connection.status != ConnectionStatus.revoked,
+        )
+        if connection_id is not None:
+            stmt = stmt.where(Connection.id == connection_id)
+        found = (await session.execute(stmt.with_for_update())).scalar_one_or_none()
+        if found is None:
+            return None
+        await session.execute(
+            update(Connection)
+            .where(Connection.id == found)
+            .values(status=ConnectionStatus.revoked, revoked_at=now)
+        )
         await session.execute(
             update(Document)
-            .where(Document.connection_id == connection_id, Document.deleted_at.is_(None))
+            .where(Document.connection_id == found, Document.deleted_at.is_(None))
             .values(deleted_at=now)
         )
         # Its webhooks go nowhere from now on, and the account can be connected elsewhere.
-        await session.execute(
-            delete(ProviderAccount).where(ProviderAccount.connection_id == connection_id)
-        )
+        await session.execute(delete(ProviderAccount).where(ProviderAccount.connection_id == found))
         audit.add(
             session,
-            workspace_id=access.workspace.id,
-            actor=audit.Actor.user(user_id, user_name),
+            workspace_id=workspace_id,
+            actor=actor,
             action="disconnected",
             category="connection",
-            target=("connection", str(connection_id), provider_name(provider)),
-            detail="Everything read from it is being deleted",
+            target=("connection", str(found), provider_name(provider)),
+            detail=detail,
         )
-    return connection_id
+    return found
 
 
 async def connection_id_for(session: AsyncSession, provider: str) -> uuid.UUID:

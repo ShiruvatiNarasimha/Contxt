@@ -18,7 +18,7 @@ from muse_api import tenancy
 from muse_api.config import Settings
 from muse_api.db import create_engine
 from muse_api.llm.fake import FakeLLM
-from muse_api.models import GLOBAL_TABLES, TENANT_TABLES, Base, Secret
+from muse_api.models import GLOBAL_TABLES, TENANT_TABLES, Base, InboundEvent, Secret
 from muse_api.runtime import Runtime
 from muse_api.services import sync
 from tests.factories import create_workspace, sign_in
@@ -75,6 +75,17 @@ async def two_workspaces(
                     ciphertext=envelope.ciphertext,
                     encrypted_dek=envelope.encrypted_dek,
                     key_id=envelope.key_id,
+                )
+            )
+            # A webhook event waiting to be handled (it can hold message text).
+            session.add(
+                InboundEvent(
+                    provider="slack",
+                    event_id=f"Ev-{slug}",
+                    workspace_id=workspace_id,
+                    connection_id=connection_id,
+                    kind="message",
+                    payload={"event": {"type": "message", "text": f"only for {name}"}},
                 )
             )
         ids.append(workspace_id)

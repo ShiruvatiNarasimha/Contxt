@@ -1,23 +1,21 @@
 """Slack, for real (docs/PLAN.md M5): installing over OAuth, then reading people,
 channels, members and threads — each thread open to exactly its channel's members.
-Slack itself is `tests/fake_slack.py`, served through respx; no network."""
+Slack itself is `fake_slack.py`, served through respx; no network."""
 
-import uuid
-from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 import respx
-from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from muse_api import tenancy
 from muse_api.config import Settings
-from muse_api.connectors.slack import plain_text
+from muse_api.connectors.base import ConnectorContext, SyncPage
+from muse_api.connectors.slack import SlackConnector, plain_text
 from muse_api.connectors.slack.oauth import BOT_SCOPES
 from muse_api.models import (
     AuditEvent,
@@ -31,135 +29,23 @@ from muse_api.models import (
     Secret,
     SyncState,
 )
-from muse_api.runtime import Runtime, create_runtime
+from muse_api.runtime import Runtime
 from muse_api.services import sync
 from tests.conftest import build_app
-from tests.factories import SignedIn, create_workspace, sign_in
-from tests.fake_slack import CLIENT_ID, CLIENT_SECRET, CODE, TOKEN, FakeSlack
+from tests.factories import create_workspace, sign_in
+from tests.slack.fake_slack import CLIENT_ID, CODE, TOKEN, FakeSlack
+from tests.slack.helpers import (
+    Acme,
+    as_worker,
+    finish,
+    install,
+    join,
+    run_sync,
+    start_install,
+    titles,
+)
 
 pytestmark = pytest.mark.usefixtures("jobs")
-
-
-@pytest.fixture
-def slack_settings(settings: Settings) -> Settings:
-    return settings.model_copy(
-        update={
-            "slack_client_id": CLIENT_ID,
-            "slack_client_secret": SecretStr(CLIENT_SECRET),
-            "slack_signing_secret": SecretStr("slack-signing-secret"),
-        }
-    )
-
-
-@pytest.fixture
-def slack_app(slack_settings: Settings, session: AsyncSession) -> FastAPI:
-    return build_app(slack_settings, session)
-
-
-@pytest.fixture
-async def client(slack_app: FastAPI) -> AsyncIterator[AsyncClient]:
-    async with (
-        slack_app.router.lifespan_context(slack_app),
-        AsyncClient(transport=ASGITransport(app=slack_app), base_url="http://test") as client,
-    ):
-        yield client
-
-
-@pytest.fixture
-async def rt(slack_settings: Settings, engine: object) -> AsyncIterator[Runtime]:
-    runtime = create_runtime(slack_settings, engine=engine)  # type: ignore[arg-type]
-    yield runtime
-    await runtime.http.aclose()
-
-
-@pytest.fixture
-def slack() -> FakeSlack:
-    return FakeSlack()
-
-
-@pytest.fixture
-def slack_api(slack: FakeSlack) -> Iterator[respx.MockRouter]:
-    with respx.mock(assert_all_called=False) as router:
-        slack.mock(router)
-        yield router
-
-
-class Acme:
-    def __init__(self, alice: SignedIn, workspace_id: uuid.UUID) -> None:
-        self.alice = alice
-        self.id = workspace_id
-        self.slug = "acme"
-
-
-@pytest.fixture
-async def acme(client: AsyncClient, session: AsyncSession) -> Acme:
-    """A real (not sample) workspace, owned by Alice."""
-    alice = await sign_in(client, "alice@acmecorp.io", "Alice Adams")
-    created = await create_workspace(client, alice, "Acme", sample_data=False)
-    return Acme(alice, uuid.UUID(str(created["id"])))
-
-
-async def start_install(client: AsyncClient, acme: Acme, who: SignedIn) -> str:
-    response = await client.post(
-        f"/v1/workspaces/{acme.slug}/connections/slack", headers=who.headers
-    )
-    assert response.status_code == 202, response.text
-    url = response.json()["authorize_url"]
-    return str(parse_qs(urlparse(url).query)["state"][0])
-
-
-async def finish(
-    client: AsyncClient, who: SignedIn, state: str, **body: str | None
-) -> dict[str, object]:
-    response = await client.post(
-        "/v1/oauth/slack/callback", json={"state": state, **body}, headers=who.headers
-    )
-    assert response.status_code == 200, response.text
-    data: dict[str, object] = response.json()
-    return data
-
-
-async def install(client: AsyncClient, acme: Acme) -> uuid.UUID:
-    state = await start_install(client, acme, acme.alice)
-    done = await finish(client, acme.alice, state, code=CODE)
-    assert done["error"] is None, done
-    connection = done["connection"]
-    assert isinstance(connection, dict)
-    return uuid.UUID(str(connection["id"]))
-
-
-def as_worker(session: AsyncSession, acme: Acme) -> None:
-    """Bind the session the way a job's is (requests rebind it to whoever called)."""
-    tenancy.bind(session, workspace_id=acme.id, user_id=None)
-
-
-async def run_sync(
-    session: AsyncSession, rt: Runtime, acme: Acme, connection_id: uuid.UUID
-) -> None:
-    as_worker(session, acme)
-    for stream in await sync.start(session, rt, acme.id, connection_id):
-        while (await sync.page(session, rt, acme.id, connection_id, stream)).more:
-            pass
-
-
-async def titles(client: AsyncClient, acme: Acme, who: SignedIn, q: str) -> list[str]:
-    response = await client.get(
-        f"/v1/workspaces/{acme.slug}/search", params={"q": q}, headers=who.headers
-    )
-    assert response.status_code == 200, response.text
-    return [r["title"] for r in response.json()["results"]]
-
-
-async def join(client: AsyncClient, acme: Acme, email: str, name: str) -> SignedIn:
-    invited = await client.post(
-        f"/v1/workspaces/{acme.slug}/invitations",
-        json={"emails": [email]},
-        headers=acme.alice.headers,
-    )
-    assert invited.status_code == 201, invited.text
-    person = await sign_in(client, email, name)
-    await client.get("/v1/me", headers=person.headers)
-    return person
 
 
 # ── Installing ────────────────────────────────────────────────────────────────
@@ -536,7 +422,7 @@ async def test_members_known_before_their_names_are_filled_in_later(
 
 
 def test_the_manifest_asks_for_exactly_the_scopes_luno_checks() -> None:
-    manifest = (Path(__file__).resolve().parents[3] / "slack" / "manifest.yaml").read_text()
+    manifest = (Path(__file__).resolve().parents[4] / "slack" / "manifest.yaml").read_text()
     bot = manifest.split("    bot:\n", 1)[1]
     scopes = []
     for line in bot.splitlines():
@@ -588,3 +474,74 @@ async def test_a_slack_error_while_listing_channels_marks_the_connection(
         row = (await session.execute(select(Connection))).scalar_one()
     assert row.status == ConnectionStatus.error
     assert row.last_error == "Slack refused to share this (missing_scope)."
+
+
+# ── Disconnecting while a sync is reading ─────────────────────────────────────
+
+
+async def test_a_page_read_while_slack_is_disconnected_is_not_kept(
+    client: AsyncClient,
+    acme: Acme,
+    session: AsyncSession,
+    rt: Runtime,
+    slack_api: respx.MockRouter,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Disconnecting wins over a page that was in flight: nothing it read is kept
+    (the purge may already have run by the time the page would have been written)."""
+    connection_id = await install(client, acme)
+    as_worker(session, acme)
+    await sync.start(session, rt, acme.id, connection_id)
+    await sync.page(session, rt, acme.id, connection_id, "channel:C0GENERAL")  # members
+    real = SlackConnector.sync
+
+    async def disconnected_meanwhile(
+        self: SlackConnector, ctx: ConnectorContext, stream: str, cursor: dict[str, Any] | None
+    ) -> SyncPage:
+        fetched = await real(self, ctx, stream, cursor)
+        gone = await client.delete(
+            f"/v1/workspaces/{acme.slug}/connections/slack", headers=acme.alice.headers
+        )
+        assert gone.status_code == 202
+        as_worker(session, acme)
+        return fetched
+
+    monkeypatch.setattr(SlackConnector, "sync", disconnected_meanwhile)
+    outcome = await sync.page(session, rt, acme.id, connection_id, "channel:C0GENERAL")
+    assert outcome.more is False
+    assert not outcome.stats.wrote
+    async with session.begin():
+        kept = (
+            await session.execute(select(Document.external_id).where(Document.deleted_at.is_(None)))
+        ).all()
+    assert kept == []
+
+
+async def test_starting_while_slack_is_disconnected_leaves_it_disconnected(
+    client: AsyncClient,
+    acme: Acme,
+    session: AsyncSession,
+    rt: Runtime,
+    slack_api: respx.MockRouter,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connection_id = await install(client, acme)
+    real = SlackConnector.streams
+
+    async def disconnected_meanwhile(self: SlackConnector, ctx: ConnectorContext) -> Any:
+        streams = await real(self, ctx)
+        gone = await client.delete(
+            f"/v1/workspaces/{acme.slug}/connections/slack", headers=acme.alice.headers
+        )
+        assert gone.status_code == 202
+        as_worker(session, acme)
+        return streams
+
+    monkeypatch.setattr(SlackConnector, "streams", disconnected_meanwhile)
+    as_worker(session, acme)
+    assert await sync.start(session, rt, acme.id, connection_id) == []
+    async with session.begin():
+        status = (await session.execute(select(Connection.status))).scalar_one()
+        streams = (await session.execute(select(SyncState.stream))).all()
+    assert status == ConnectionStatus.revoked
+    assert streams == []

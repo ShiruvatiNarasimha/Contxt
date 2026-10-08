@@ -27,6 +27,7 @@ TOKEN = "xoxb-acme-bot-token"
 CODE = "code-from-slack"
 CLIENT_ID = "123.456"
 CLIENT_SECRET = "slack-client-secret"
+SIGNING_SECRET = "slack-signing-secret"
 
 ROOT = "1790000000.000100"
 
@@ -227,12 +228,14 @@ class FakeSlack:
 
     def _conversations_list(self, args: dict[str, Any]) -> dict[str, Any]:
         types = str(args.get("types") or "public_channel").split(",")
+        skip_archived = args.get("exclude_archived") == "true"
         chosen = [
             self._conversation(c)
             for c in self.channels.values()
             if ("private_channel" if c["is_private"] else "public_channel") in types
             # Private channels are listed only to their members.
             and (not c["is_private"] or c["is_member"])
+            and not (skip_archived and c.get("is_archived"))
         ]
         page, cursor = self._page(chosen, args)
         return {"ok": True, "channels": page, "response_metadata": {"next_cursor": cursor}}

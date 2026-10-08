@@ -123,9 +123,13 @@ sequenceDiagram
 
 ### 3.2 Ingesting a change
 
-1. Provider webhook (or poll) → `inbound_events` row keyed by provider event id (dedupe).
-2. Job `sync.apply_event` fetches the full object via API, writes the raw payload to object
-   storage, upserts a normalized `documents` row (content hash decides if anything changed).
+1. Provider webhook (or poll), signature verified → `inbound_events` row keyed by provider
+   event id (dedupe) → 200 at once.
+2. A job per event (`slack.event`) re-reads the full object via API — an event is a hint,
+   never the truth — and upserts a normalized `documents` row (content hash decides if
+   anything changed). It runs under the stream's sync lock; when the source can't be
+   re-read (paused, rate limited, token broken) only what the event removes is applied.
+   Payloads are dropped once handled.
 3. If changed: `ingest.chunk_and_embed` → `chunks` with ACL copied from the document.
 4. If the document is “settled” (e.g. a Slack thread quiet for 30 min) and passes triage:
    `memory.extract` → entities, mentions, facts, commitments, conflicts.

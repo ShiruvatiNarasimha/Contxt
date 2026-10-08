@@ -42,6 +42,6 @@ def _connector() -> PsycopgConnector:
 
 app = App(
     connector=_connector(),
-    import_paths=["muse_api.jobs.sync", "muse_api.jobs.ingest"],
+    import_paths=["muse_api.jobs.sync", "muse_api.jobs.ingest", "muse_api.jobs.slack"],
     worker_defaults={"queues": list(QUEUES), "concurrency": 8, "delete_jobs": "successful"},
 )
